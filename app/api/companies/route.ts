@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { createCompany, ensureHydrated, listCompanies } from "@/lib/store";
 import { elasticVulnEnabled } from "@/lib/elastic-vuln-server";
 import { getRiskSummaryByCompany, riskScoringDatabase } from "@/lib/risk-scoring-store";
+import { getSpotlightOpenFindingsByCompany } from "@/lib/spotlight-summary-store";
+import { applicationDatabase } from "@/lib/persist";
 import { stringFieldError } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +26,21 @@ export async function GET() {
       }
     } catch (err) {
       console.error("[companies] could not load RBVM risk summary:", err instanceof Error ? err.message : err);
+    }
+    // For companies whose authoritative finding source is CrowdStrike Spotlight,
+    // the in-memory store count reflects stale scan imports. Replace it with the
+    // live non-suppressed instance total from the latest completed Spotlight summary.
+    try {
+      const db = applicationDatabase();
+      if (db) {
+        const spotlightCounts = await getSpotlightOpenFindingsByCompany(db);
+        for (const company of companies) {
+          const count = spotlightCounts.get(company.id);
+          if (count != null) company.openFindings = count;
+        }
+      }
+    } catch (err) {
+      console.error("[companies] could not load Spotlight open findings:", err instanceof Error ? err.message : err);
     }
   }
   return NextResponse.json({ companies });

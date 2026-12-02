@@ -191,3 +191,32 @@ export function createSpotlightSummaryStore(db: Database) {
   }
   return { build, read };
 }
+
+// Returns the number of active (non-suppressed) Spotlight vulnerability
+// instances per company from the latest completed summary. Used by the
+// companies list to show a live count instead of the stale in-memory store
+// value for tenants whose authoritative source is CrowdStrike Spotlight.
+export async function getSpotlightOpenFindingsByCompany(db: Database): Promise<Map<string, number>> {
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    await client.query("SET LOCAL statement_timeout='5s'");
+    await client.query("SET LOCAL lock_timeout='1s'");
+    const tables = (await client.query(
+      "SELECT to_regclass('public.spotlight_summary_current') AS sc, to_regclass('public.spotlight_summary_generations') AS sg"
+    )).rows[0];
+    if (!tables?.sc || !tables?.sg) { await client.query("COMMIT"); return new Map(); }
+    const rows = (await client.query(`
+      SELECT sc.company_id, (sg.summary->>'sourceInstances')::bigint AS instances
+      FROM public.spotlight_summary_current sc
+      JOIN public.spotlight_summary_generations sg
+        ON sg.company_id = sc.company_id
+        AND sg.run_id = sc.run_id
+        AND sg.model_version = sc.model_version
+      WHERE (sg.summary->>'sourceInstances')::bigint > 0
+    `)).rows;
+    await client.query("COMMIT");
+    return new Map(rows.map((r: { company_id: string; instances: string | number }) => [r.company_id, Number(r.instances)]));
+  } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; }
+  finally { client.release(); }
+}
