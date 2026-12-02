@@ -29,7 +29,7 @@ export default function VulnCompaniesPage() {
 
   const read = useCallback(async (signal: AbortSignal) => {
     try {
-      const res = await fetch("/api/companies", { cache: "no-store", signal });
+      const res = await fetch("/api/companies?metric=unique-cves", { cache: "no-store", signal });
       if (!res.ok) return;
       const json = await res.json();
       if (!signal.aborted) setCompanies(json.companies ?? []);
@@ -156,13 +156,16 @@ export default function VulnCompaniesPage() {
                 <div className={`mt-5 grid gap-3 ${company.swath1Open != null ? "grid-cols-5" : "grid-cols-4"}`}>
                   <Stat
                     icon={<IconBug size={18} />}
-                    value={company.openFindings}
-                    label="Vulns"
+                    value={company.uniqueOpenCves?.toLocaleString() ?? "\u2014"}
+                    label="Unique open CVEs"
+                    title={company.uniqueOpenCves == null ? "Current unique count unavailable." :
+                      "Each open CVE counts once across devices and scanners." + (company.spotlightCompletedAt ?
+                      " Spotlight import: " + new Date(company.spotlightCompletedAt).toLocaleString() : "")}
                   />
                   <Stat
                     icon={<IconAlertTriangle size={18} />}
                     value={company.criticalOpen}
-                    label="Critical"
+                    label="Critical findings"
                   />
                   {company.swath1Open != null ? (
                     <Stat
