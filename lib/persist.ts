@@ -454,10 +454,9 @@ export async function saveSnapshot(data: unknown, options?: { guard?: () => void
     const candidateRecords = options?.changes === undefined
       ? ["companies", "folders", "scans", "findings", "assets"].reduce((n, kind) => n + (Array.isArray(obj[kind]) ? obj[kind].length : 0), 0)
       : Object.values(options.changes).reduce((n, ids) => n + ids.length, 0);
-    const deadline = startedAt + 300000;
+    // Capture walks a finite set of records before the SQL transaction. Large stores can take several minutes.
     let preparedComplete = false;
     const guard = () => {
-      if (Date.now() >= deadline) throw new Error("SQL platform prepare deadline exceeded.");
       options?.guard?.();
       options?.captureGuard?.();
     };

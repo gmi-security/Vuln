@@ -10,7 +10,7 @@ import * as authority from '../lib/db/platform-authority.mjs';
 import * as reader from '../lib/db/platform-reader.mjs';
 import {platformCollections,platformRecord,platformHash,platformJson} from '../lib/db/platform-records.mjs';
 
-async function harness(){
+async function harness(clock = Date){
  const auth={mode:'sql',enforced:true,epoch:'2',revision:'5'};
  const data={counter:1,...Object.fromEntries(Object.keys(platformCollections).map(k=>[k,[]]))};
  data.scans=[['S-1',{id:'S-1',progress:10}]];
@@ -31,7 +31,7 @@ async function harness(){
  }}};
  const pool={on(){},async query(){return {rows:[]}},async connect(){connections++;return client();}};
  const env={DATABASE_URL:'postgresql://localhost/unit-only',VULN_PLATFORM_STORE:'sql'};
- const context=createContext({Buffer,URL,process:{env},console:{info(){},error(){},warn(){}},setTimeout:(fn,ms)=>{
+ const context=createContext({Date:clock,Buffer,URL,process:{env},console:{info(){},error(){},warn(){}},setTimeout:(fn,ms)=>{
   if(ms>=300000)deadline=fn;
   if(ms===30000){waits.push(ms);return setTimeout(fn,0);}
   if([5000,15000,60000].includes(ms))return setTimeout(fn,0);
@@ -51,6 +51,16 @@ async function harness(){
  data.scans[0][1].progress=50;
  return {persist:m.namespace,data,queries,written,reported,state,released,waits,auth,reportError:e=>{reportError=e},onWrite:fn=>{onWrite=fn},onQuery:fn=>{onQuery=fn},expire:()=>deadline(),connections:()=>connections};
 }
+
+test('a full capture can take over five minutes before borrowing a SQL connection', async () => {
+ let now = 0;
+ const h = await harness(class extends Date { static now() { return now; } });
+ await h.persist.saveSnapshot(h.data, { captureGuard() {
+  assert.equal(h.connections(), 0);
+  now = 360000;
+ } });
+ assert.equal(h.auth.revision, '6');
+});
 
 test('RAM changes during preparation reject the capture before a connection is borrowed',async()=>{
  const h=await harness();
