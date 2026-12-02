@@ -2,6 +2,25 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {mutationHarness,seed,asset,finding,clone,company} from './connector-mutation-harness.mjs';
 
+test('post-sync alert timestamp persists without widening the pending save', async () => {
+  const now = '2026-12-02T11:57:57.000Z';
+  const data = seed();
+  data.findings = [['F-1', finding()]];
+  const h = await mutationHarness({disk: {value: data}, now});
+
+  await h.store.evaluateAlertsAfterSync([]);
+  await h.flush();
+  assert.deepEqual(h.lastScope(), {});
+  assert.equal(h.disk.value.meta.lastAlertCheckAt, now);
+
+  h.memory().findings.get('F-1').title = 'Updated finding';
+  h.store.markDirty({findings: ['F-1']});
+  await h.store.evaluateAlertsAfterSync([]);
+  await h.flush();
+  assert.deepEqual(h.lastScope(), {findings: ['F-1']});
+  assert.equal(new Map(h.disk.value.findings).get('F-1').title, 'Updated finding');
+});
+
 test('asset updates persist only their actual customer-owned record and survive restart',async()=>{
  const data=seed();data.assets=[['A-1',asset()],['A-2',asset('A-2','CO-B')]];
  const h=await mutationHarness({disk:{value:data}}),foreign=clone(h.memory().assets.get('A-2'));
