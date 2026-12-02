@@ -58,6 +58,8 @@ export type Company = {
   activeScans: number;
   openFindings: number; // open vulnerability-scan findings (CVE-based)
   exposureFindings: number; // open OSINT / attack-surface exposures
+  uniqueOpenCves?: number | null;
+  spotlightCompletedAt?: string;
   criticalOpen: number;
   exposureScore: number;
   // Asset-inventory coverage. inventoryAssets is how many inventory assets
