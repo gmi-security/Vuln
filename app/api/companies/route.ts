@@ -5,11 +5,12 @@ import { elasticVulnEnabled } from "@/lib/elastic-vuln-server";
 import { getRiskSummaryByCompany, riskScoringDatabase } from "@/lib/risk-scoring-store";
 import { getSpotlightOpenFindingsByCompany } from "@/lib/spotlight-summary-store";
 import { applicationDatabase } from "@/lib/persist";
+import { attachCompanyCveCounts } from "@/lib/company-cve-counts";
 import { stringFieldError } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   await ensureHydrated();
   const companies = listCompanies();
   // Merge in the real RBVM risk figures (finding_risk) alongside the legacy
@@ -42,6 +43,9 @@ export async function GET() {
     } catch (err) {
       console.error("[companies] could not load Spotlight open findings:", err instanceof Error ? err.message : err);
     }
+  }
+  if (new URL(request.url).searchParams.get("metric") === "unique-cves") {
+    await attachCompanyCveCounts(companies);
   }
   return NextResponse.json({ companies });
 }
