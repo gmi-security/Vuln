@@ -6,6 +6,8 @@ Status: **proposal only; not authorization to deploy**. Baseline: main commit `1
 
 Provide a single operator-controlled release lifecycle: a reproducible validation pipeline, trusted CI evidence, independently installed deployment controller, build-first activation, scoped process management, readiness checks, durable release history and safe rollback. Automate the mechanics, not production authorization. Initial rollout is manual confirmation on an isolated acceptance target; unattended deployment is a separate decision. Preserve current application behavior, login/tenant boundaries, connector configuration, scheduler authority, stored findings, reports and ticket state. Do not rename the repository or service as part of this work.
 
+**Parallel mandatory workstream:** [complete repository documentation overhaul](documentation-overhaul-plan.md). This covers every existing document, not only deployment runbooks. Begin the audit during Phase A and update the canonical docs alongside each implementation PR; completion is a rollout gate.
+
 ## 2. Repository baseline and gaps
 
 | Existing component | Implication |
@@ -33,6 +35,8 @@ Use a non-root Node validation orchestrator plus a narrowly privileged, independ
 - Determine whether App Platform deployment remains active or can create a second writer; inventory systemd/cron and external orchestration separately. Establish rollback release and verified isolated restore. Record sanitized evidence privately.
 - Establish CI runner compatibility and trust model. Do not run untrusted public PR code on production-connected persistent runners. Establish baseline test and lint status; fix tooling separately without weakening security gates.
 
+- Begin the comprehensive documentation inventory, discrepancy register and README/index reconciliation defined in the [documentation overhaul plan](documentation-overhaul-plan.md).
+
 ### B — Unified validation and CI
 - Add versioned stage manifest and a fail-closed validator: runtime preflight, locked install (`npm ci`), dependency/security checks, lint, types, unit/regression tests, isolated PostgreSQL integration, host-controller tests, documentation, browser/auth and tenant isolation tests, Next build, both worker builds, built-app smoke and final source identity.
 - Inventory all test files including standalone PostgreSQL/rehearsal scripts that are not discovered by a simple test glob. Reuse scanner reservation/concurrency, persistence, runtime supervisor, worker transport, reporting, migrations and customer isolation tests; prove no mandatory omissions/skips.
@@ -58,6 +62,12 @@ Use a non-root Node validation orchestrator plus a narrowly privileged, independ
 - Rehearse status/preflight, then deploy the agreed exact release with confirmation. Verify app access, worker/scheduler state, data readiness and release identity. Record evidence privately. Disable any competing deployment path only as part of an approved cutover, not from this branch.
 - Update README, deployment and troubleshooting runbooks, operator onboarding, command reference, failure-code catalogue and controller upgrade procedure. Keep historical instructions archived or clearly marked. Subsequent unattended production activation requires a separate security and operational review.
 
+### F — Repository-wide documentation modernization (parallel workstream)
+- Audit every tracked document against current implementation, merged changes, tests, configuration and authorized operational evidence; classify it as current, proposed, historical or superseded.
+- Consolidate canonical architecture, feature, security, integration, configuration, database, runtime, development and operational references. Preserve historical plans and incident evidence with replacement links.
+- Maintain a verified roadmap and documentation index; introduce documentation CI and require matching documentation changes in implementation PRs.
+- Follow the independent [documentation overhaul plan](documentation-overhaul-plan.md) for phases, inventory, deliverables and acceptance criteria. Final live runbooks depend on host verification and successful controller rehearsal.
+
 ## 5. Acceptance gates
 
 - [ ] Current hosting and single authoritative writer identified; live configuration and protected identities verified.
@@ -68,6 +78,7 @@ Use a non-root Node validation orchestrator plus a narrowly privileged, independ
 - [ ] Read/write readiness and process identity proven; workers and schedulers remain single-owner.
 - [ ] All failure injections demonstrate fail-closed behavior and durable recovery state.
 - [ ] Operational runbooks reviewed and production cutover separately authorized.
+- [ ] Repository-wide documentation audit and overhaul meets its [definition of done](documentation-overhaul-plan.md#definition-of-done), including canonical references, roadmap reconciliation, historical preservation and documentation CI.
 
 ## 6. Explicitly unresolved
 
@@ -75,10 +86,10 @@ Actual host topology and runtime mode, deployment path/service name, Node versio
 
 ## 7. Implementation order
 
-1. Inventory + test baseline.
+1. Inventory + test baseline + documentation inventory and discrepancy register.
 2. Validator and complete CI evidence.
 3. Controller + immutable releases + unit/rehearsal tests.
 4. Isolated runtime integration and failure/recovery exercises.
-5. Operator documentation and independently approved cutover.
+5. Complete repository documentation overhaul and independently approved cutover; documentation updates run throughout steps 1–4.
 
 No production enablement in the planning branch. Each implementation change should have a narrowly scoped PR and explicit acceptance evidence.
