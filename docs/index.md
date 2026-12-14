@@ -19,3 +19,5 @@ This index is a starting point for navigating the repository. Documents linked h
 The proposed controller is not installed by this branch. No live inventory or present-day deployment state has been verified here. Historical incident and rollout documents may contain superseded instructions; preserve them as evidence and follow only procedures verified for the actual environment.
 
 The [documentation overhaul plan](documentation-overhaul-plan.md) calls for auditing every tracked document and establishing authoritative references. This index does not claim that work is complete.
+
+For the currently selected navigation and planning documents, run `npm run check:docs`. The check covers local inline links and Markdown heading anchors in those named files; it does not validate every document, reference-style links, external URLs, or the accuracy of the linked content. Its successful result is not an audit of the full inventory.
