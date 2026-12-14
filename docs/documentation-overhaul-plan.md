@@ -11,6 +11,8 @@ Companion to the [unified deployment plan](unified-deployment-plan.md). Baseline
 - Preserve operational knowledge and recovery procedures while retiring contradictory or obsolete instructions.
 - Make documentation updates part of the normal pull request and release lifecycle.
 
+**README work:** Follow the dedicated [ABYSS-inspired VULN README plan](readme-modernization-plan.md) for the intended layout, claim verification and acceptance criteria.
+
 ## Confirmed initial findings
 
 The existing [README](../README.md) still describes deployment to an old App Platform branch, no login and an in-memory store. These descriptions conflict with the present NextAuth dependency, database migration inventory, runtime supervisor and health route. The [App Platform spec](../.do/app.yaml) and [staging spec](../.do/staging.yaml) need live reconciliation before being designated active or historical. No live infrastructure review has yet occurred.
