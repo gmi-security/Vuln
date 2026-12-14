@@ -2,9 +2,9 @@
 
 **GMI's vulnerability management console.** VULN brings vulnerability findings, scanner activity, customer context and remediation workflows into one workspace.
 
-**Deployment status:** verify on the host � **Current planning:** unified deployment and documentation modernization
+**Deployment status:** verify on the host · **Current planning:** unified deployment and documentation modernization
 
-[Deployment plan](docs/unified-deployment-plan.md) � [Controller integration](docs/unified-controller-infrastructure-plan.md) � [Documentation plan](docs/documentation-overhaul-plan.md)
+[Documentation](docs/index.md) · [Deployment plan](docs/unified-deployment-plan.md) · [Controller integration](docs/unified-controller-infrastructure-plan.md) · [Documentation plan](docs/documentation-overhaul-plan.md)
 
 ## Current capabilities
 
@@ -63,12 +63,12 @@ The [storage recovery guide](docs/operations/storage-recovery.md) describes pres
 
 | Task | Reference |
 | --- | --- |
-| Understand the planned controller | [Unified deployment plan](docs/unified-deployment-plan.md) � [Infrastructure integration](docs/unified-controller-infrastructure-plan.md) |
-| Review documentation work | [Documentation overhaul](docs/documentation-overhaul-plan.md) � [README modernization plan](docs/readme-modernization-plan.md) |
-| Understand persistence and recovery | [Storage recovery](docs/operations/storage-recovery.md) � [Database migration inventory](docs/db-migration-inventory.md) � [Platform store cutover](docs/platform-store-cutover.md) |
-| Review customer and connector routing | [Customer connector registry](docs/customer-connector-registry.md) � [Connector sync schedule](docs/connector-sync-schedule.md) |
-| Review scanner safety | [External scan admission](docs/external-scan-admission.md) � [Dispatch](docs/external-scan-controlled-dispatch.md) � [Reconciliation](docs/external-scan-reconciliation.md) |
-| Understand background workers | [Customer reporting worker](docs/customer-reporting-worker.md) � [Spotlight summary worker](docs/spotlight-summary-worker.md) |
+| Understand the planned controller | [Unified deployment plan](docs/unified-deployment-plan.md) · [Infrastructure integration](docs/unified-controller-infrastructure-plan.md) |
+| Review documentation work | [Documentation overhaul](docs/documentation-overhaul-plan.md) · [README modernization plan](docs/readme-modernization-plan.md) |
+| Understand persistence and recovery | [Storage recovery](docs/operations/storage-recovery.md) · [Database migration inventory](docs/db-migration-inventory.md) · [Platform store cutover](docs/platform-store-cutover.md) |
+| Review customer and connector routing | [Customer connector registry](docs/customer-connector-registry.md) · [Connector sync schedule](docs/connector-sync-schedule.md) |
+| Review scanner safety | [External scan admission](docs/external-scan-admission.md) · [Dispatch](docs/external-scan-controlled-dispatch.md) · [Reconciliation](docs/external-scan-reconciliation.md) |
+| Understand background workers | [Customer reporting worker](docs/customer-reporting-worker.md) · [Spotlight summary worker](docs/spotlight-summary-worker.md) |
 
 Some linked plans and incident records are dated. Their observations are evidence from their stated dates, not proof of current production configuration.
 
