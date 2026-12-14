@@ -2,6 +2,8 @@
 
 Status: **proposal only; not authorization to deploy**. Baseline: main commit `12386d8ffdab4a7d26242493f2fbad3518726652`. This branch is for planning and review. No workflows, runtime settings, infrastructure, credentials, schema, or application code are changed by this document.
 
+**Implementation progress:** A partial local validation runner now exists at `scripts/testing/validation.mjs`. It checks lint, types, selected documentation and both worker builds; it does not yet run the full test/security/build matrix or produce release evidence. Its CI profile intentionally fails closed. The privileged controller and host integration are not implemented.
+
 ## 1. Objective and scope
 
 Provide a single operator-controlled release lifecycle: a reproducible validation pipeline, trusted CI evidence, independently installed deployment controller, build-first activation, scoped process management, readiness checks, durable release history and safe rollback. Automate the mechanics, not production authorization. Initial rollout is manual confirmation on an isolated acceptance target; unattended deployment is a separate decision. Preserve current application behavior, login/tenant boundaries, connector configuration, scheduler authority, stored findings, reports and ticket state. Do not rename the repository or service as part of this work.

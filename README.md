@@ -26,7 +26,7 @@ Consult the source and the linked references below for permissions, customer sco
 
 | Workstream | Status |
 | --- | --- |
-| Unified deployment controller | Planned. The proposal covers exact-source CI evidence, isolated releases, a single writer, worker and scheduler coordination, and recovery. |
+| Unified deployment controller | In development. A partial local validation runner is available; the controller, full CI evidence, isolated releases and recovery remain planned. |
 | Documentation modernization | Planned across the repository, including architecture, integrations, operations and historical records. |
 | Product roadmap | Further priorities and their order need review against current merged work and operator evidence. |
 
@@ -51,7 +51,9 @@ npm run dev
 
 Use isolated test data, a non-production database and synthetic or disabled integrations. `VULN_DISABLE_SCHEDULER` does not disable every manual integration action; do not provide production credentials to a development or test environment. Review [.env.example](.env.example) before configuration and keep secrets outside the repository.
 
-Other existing scripts include `npm run lint`, `npm run build`, `npm run build:summary-worker` and `npm run build:reporting-worker`. The repository does not yet define a unified validation command. Confirm the appropriate Node/npm versions and run the relevant tests for a change; the production runtime and current deployment are not verified by this README.
+Run `npm run validate` for the partial local validation profile, or `npm run validate:child -- docs` for its documentation check. The current local profile checks lint, types, selected documentation and both worker builds. It does not install dependencies, run the full regression suite or establish deployment readiness. `npm run validate -- --ci` intentionally fails until full mandatory CI coverage and its evidence contract exist.
+
+Other existing scripts include `npm run lint`, `npm run build`, `npm run build:summary-worker` and `npm run build:reporting-worker`. Confirm the appropriate Node/npm versions and run the relevant tests for a change; the production runtime and current deployment are not verified by this README.
 
 ## Operations and recovery
 
