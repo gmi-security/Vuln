@@ -43,9 +43,19 @@ Use the supplied [VULN ASCII artwork](assets/branding/vuln-terminal.txt) as the 
                                
 ```
 
+The supplied [DEPLOYMENT ASCII artwork](assets/branding/deployment-terminal.txt) is the canonical script-specific title for `sudo vuln deploy`. Display it immediately below the VULN application banner, before the deployment stages. Preserve the uploaded artwork exactly; other commands retain the application banner and an appropriate command label unless additional artwork is approved.
+
+```text
+  ___  ___ ___ _    _____   ____  __ ___ _  _ _____ 
+ |   \| __| _ \ |  / _ \ \ / /  \/  | __| \| |_   _|
+ | |) | _||  _/ |_| (_) \ V /| |\/| | _|| .` | | |  
+ |___/|___|_| |____\___/ |_| |_|  |_|___|_|\_| |_|  
+                                                    
+```
+
 - Display the banner once at the start of interactive deployment/status/diagnostic/recovery commands, following the ABYSS-style terminal presentation. Keep structured stage IDs, PASS/FAIL/WARN/SKIP/RUN labels, durations, failure codes and next actions readable.
 - Keep output usable in narrow or non-color terminals; do not rely on color for status. Suppress decorative output in machine-readable JSON mode and noninteractive automation.
-- Store the implemented terminal asset in the reviewed controller bundle inventory; verify rendering, whitespace preservation and machine-readable output isolation in tests. The documentation asset is a reference, not an installed controller.
+- Store both implemented terminal assets in the reviewed controller bundle inventory; verify rendering, whitespace preservation and machine-readable output isolation in tests. The documentation asset is a reference, not an installed controller.
 
 ## 4. Phased delivery
 
@@ -96,7 +106,7 @@ Use the supplied [VULN ASCII artwork](assets/branding/vuln-terminal.txt) as the 
 - [ ] Isolated backup restore and compatible rollback demonstrated; no implicit migration.
 - [ ] Read/write readiness and process identity proven; workers and schedulers remain single-owner.
 - [ ] All failure injections demonstrate fail-closed behavior and durable recovery state.
-- [ ] Interactive CLI renders the supplied VULN banner accurately; structured output remains free of decoration.
+- [ ] Interactive CLI renders the supplied VULN banner and DEPLOYMENT script title accurately, in that order for deploy; structured output remains free of decoration.
 - [ ] Operational runbooks reviewed and production cutover separately authorized.
 - [ ] Repository-wide documentation audit and overhaul meets its [definition of done](documentation-overhaul-plan.md#definition-of-done), including canonical references, roadmap reconciliation, historical preservation and documentation CI.
 
