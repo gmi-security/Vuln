@@ -28,6 +28,25 @@ Operator (proposed, not installed): `sudo vuln status`, `sudo vuln preflight`, `
 
 Use a non-root Node validation orchestrator plus a narrowly privileged, independently reviewed host controller. A separate installation/upgrade action verifies the controller bundle from a canonical inventory and reviewed digest; application deployment must never execute candidate code as root or self-upgrade privileged code. Use distinct build/runtime/operator identities where feasible; exact paths, user names, service ownership and sudo policy are decisions from host inventory, not assumptions.
 
+### Terminal presentation and branding
+
+Use the supplied [VULN ASCII artwork](assets/branding/vuln-terminal.txt) as the canonical reference for the future operator CLI banner. Preserve its alignment, lettering, spaces and backslashes; do not regenerate or substitute artwork.
+
+```text
+ __      ___    _ _      _   _ 
+ \ \    / / |  | | |    | \ | |
+  \ \  / /| |  | | |    |  \| |
+   \ \/ / | |  | | |    | . ` |
+    \  /  | |__| | |____| |\  |
+     \/    \____/|______|_| \_|
+                               
+                               
+```
+
+- Display the banner once at the start of interactive deployment/status/diagnostic/recovery commands, following the ABYSS-style terminal presentation. Keep structured stage IDs, PASS/FAIL/WARN/SKIP/RUN labels, durations, failure codes and next actions readable.
+- Keep output usable in narrow or non-color terminals; do not rely on color for status. Suppress decorative output in machine-readable JSON mode and noninteractive automation.
+- Store the implemented terminal asset in the reviewed controller bundle inventory; verify rendering, whitespace preservation and machine-readable output isolation in tests. The documentation asset is a reference, not an installed controller.
+
 ## 4. Phased delivery
 
 ### A — Inventory and baseline (read-only)
@@ -77,6 +96,7 @@ Use a non-root Node validation orchestrator plus a narrowly privileged, independ
 - [ ] Isolated backup restore and compatible rollback demonstrated; no implicit migration.
 - [ ] Read/write readiness and process identity proven; workers and schedulers remain single-owner.
 - [ ] All failure injections demonstrate fail-closed behavior and durable recovery state.
+- [ ] Interactive CLI renders the supplied VULN banner accurately; structured output remains free of decoration.
 - [ ] Operational runbooks reviewed and production cutover separately authorized.
 - [ ] Repository-wide documentation audit and overhaul meets its [definition of done](documentation-overhaul-plan.md#definition-of-done), including canonical references, roadmap reconciliation, historical preservation and documentation CI.
 
