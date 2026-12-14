@@ -8,6 +8,8 @@ Provide a single operator-controlled release lifecycle: a reproducible validatio
 
 **Parallel mandatory workstream:** [complete repository documentation overhaul](documentation-overhaul-plan.md). This covers every existing document, not only deployment runbooks. Begin the audit during Phase A and update the canonical docs alongside each implementation PR; completion is a rollout gate.
 
+**Infrastructure and implementation detail:** [VULN controller integration and implementation plan](unified-controller-infrastructure-plan.md) defines the trust model, runtime/job/data boundaries, CI evidence, task gates and failure rehearsals. It takes precedence where this overview is less specific; both remain proposals.
+
 ## 2. Repository baseline and gaps
 
 | Existing component | Implication |
