@@ -43,4 +43,6 @@ PM2 service mode can inspect a live topology without a state record, but will re
 
 The repository also contains an [exclusive deployment lock primitive](../ops/lock.mjs). It creates a protected lock directory atomically and rejects a second owner. Interrupted or tampered lock records remain locked for reviewed recovery; the code never removes a lock based only on elapsed time or PID. No activation path uses it yet.
 
+The [deployment journal primitive](../ops/journal.mjs) writes numbered, checksummed, synced records for preparation, build, drain, activation, and verification. A truncated, changed, or interrupted sequence reports recovery required. A stopped sequence also requires review; the journal does not claim that pending writes were committed or that rollback is eligible. The deployment engine must hold the lock and verify the writer and scheduler contracts before advancing this journal.
+
 An [artifact inventory verifier](../ops/artifact.mjs) hashes the exact regular-file tree, records modes and directories, and rejects hardlinks, symlinks, and environment files. Verification requires a separately trusted digest. It is not yet connected to an isolated build, immutable release publication, or the controller CLI.

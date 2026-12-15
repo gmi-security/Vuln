@@ -27,6 +27,7 @@ jobs:
             tests/artifact-integrity.test.mjs \
             tests/controller-commands.test.mjs \
             tests/controller-readiness.test.mjs \
+            tests/deployment-journal.test.mjs \
             tests/deployment-lock.test.mjs \
             tests/host-inspection.test.mjs \
             tests/pm2-inspection.test.mjs \

@@ -69,6 +69,7 @@
     "tests/defender-workflow.test.mjs",
     "tests/defender-writer-ownership.test.mjs",
     "tests/defender.test.mjs",
+    "tests/deployment-journal.test.mjs",
     "tests/deployment-lock.test.mjs",
     "tests/documentation-links.test.mjs",
     "tests/elastic-dashboard.test.mjs",
