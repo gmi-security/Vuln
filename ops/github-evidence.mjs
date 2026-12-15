@@ -45,13 +45,39 @@ export async function fetchAuthenticatedSource({ commitSha, token, fetchImpl = f
   } catch { return invalid("GITHUB_UNAVAILABLE"); }
 }
 
+export async function fetchAuthenticatedArtifact({ runId, commitSha, artifactName, token,
+  fetchImpl = fetch } = {}) {
+  if (!Number.isSafeInteger(runId) || runId < 1 || !/^[a-f0-9]{40}$/.test(commitSha ?? "") ||
+      !/^[A-Za-z0-9_.-]{1,100}$/.test(artifactName ?? "") || typeof token !== "string" ||
+      !token || /[\r\n]/.test(token)) return invalid("GITHUB_REQUEST_INVALID");
+  const base = "https://api.github.com/repos/gmi-security/Vuln";
+  try {
+    const list = await getJson(`${base}/actions/runs/${runId}/artifacts?per_page=100`, token, fetchImpl);
+    if (!Number.isSafeInteger(list.total_count) || !Array.isArray(list.artifacts) ||
+        list.total_count !== list.artifacts.length || list.artifacts.length > 100)
+      return invalid("GITHUB_ARTIFACTS_INCOMPLETE");
+    const matches = list.artifacts.filter(row => row.name === artifactName);
+    if (matches.length !== 1) return invalid("GITHUB_ARTIFACT_MISMATCH");
+    const artifact = matches[0];
+    if (!Number.isSafeInteger(artifact.id) || artifact.id < 1 || artifact.expired !== false ||
+        !Number.isSafeInteger(artifact.size_in_bytes) || artifact.size_in_bytes < 1 ||
+        !/^sha256:[a-f0-9]{64}$/.test(artifact.digest ?? "") ||
+        artifact.workflow_run?.id !== runId || artifact.workflow_run.head_sha !== commitSha ||
+        artifact.workflow_run.head_branch !== "main") return invalid("GITHUB_ARTIFACT_MISMATCH");
+    return { ok: true, code: "GITHUB_ARTIFACT_METADATA_VERIFIED", artifactId: artifact.id,
+      archiveSha256: artifact.digest.slice(7), archiveSize: artifact.size_in_bytes };
+  } catch { return invalid("GITHUB_UNAVAILABLE"); }
+}
+
 // Authentication establishes run and job metadata only. The caller must still
 // verify source tree, report archive, artifact bytes, and mandatory gates.
-export async function fetchAuthenticatedRun({ runId, attempt, commitSha, workflow, workflowId, job, token,
+export async function fetchAuthenticatedRun({ runId, attempt, commitSha, workflow, workflowId, workflowPath, job, token,
   fetchImpl = fetch } = {}) {
   if (!Number.isSafeInteger(runId) || runId < 1 || !Number.isSafeInteger(attempt) || attempt < 1 ||
       !Number.isSafeInteger(workflowId) || workflowId < 1 || !/^[a-f0-9]{40}$/.test(commitSha ?? "") ||
-      typeof workflow !== "string" || !workflow || typeof job !== "string" || !job ||
+      typeof workflow !== "string" || !workflow ||
+      !/^\.github\/workflows\/[A-Za-z0-9_.-]+\.ya?ml$/.test(workflowPath ?? "") ||
+      typeof job !== "string" || !job ||
       typeof token !== "string" || !token || /[\r\n]/.test(token)) return invalid("GITHUB_REQUEST_INVALID");
   const base = "https://api.github.com/repos/gmi-security/Vuln";
   try {
@@ -59,8 +85,11 @@ export async function fetchAuthenticatedRun({ runId, attempt, commitSha, workflo
     if (run.id !== runId || run.repository?.full_name !== "gmi-security/Vuln" ||
         run.head_sha !== commitSha || run.head_branch !== "main" || run.event !== "push" ||
         run.status !== "completed" || run.conclusion !== "success" || run.name !== workflow ||
-        run.workflow_id !== workflowId || run.run_attempt !== attempt)
+        run.workflow_id !== workflowId || run.path !== `${workflowPath}@main` || run.run_attempt !== attempt)
       return invalid("GITHUB_RUN_MISMATCH");
+    const definition = await getJson(`${base}/actions/workflows/${workflowId}`, token, fetchImpl);
+    if (definition.id !== workflowId || definition.name !== workflow || definition.path !== workflowPath ||
+        definition.state !== "active") return invalid("GITHUB_WORKFLOW_MISMATCH");
     const jobs = await getJson(`${base}/actions/runs/${runId}/attempts/${attempt}/jobs?per_page=100`, token, fetchImpl);
     if (!Number.isSafeInteger(jobs.total_count) || !Array.isArray(jobs.jobs) ||
         jobs.total_count !== jobs.jobs.length || jobs.jobs.length > 100) return invalid("GITHUB_JOBS_INCOMPLETE");
@@ -68,6 +97,6 @@ export async function fetchAuthenticatedRun({ runId, attempt, commitSha, workflo
     if (matches.length !== 1 || matches[0].status !== "completed" || matches[0].conclusion !== "success" ||
         matches[0].run_id !== runId || matches[0].head_sha !== commitSha) return invalid("GITHUB_JOB_MISMATCH");
     return { ok: true, code: "GITHUB_RUN_VERIFIED", repository: "gmi-security/Vuln", commitSha,
-      workflow, workflowId, job, runId, attempt, jobId: matches[0].id };
+      workflow, workflowId, workflowPath, job, runId, attempt, jobId: matches[0].id };
   } catch { return invalid("GITHUB_UNAVAILABLE"); }
 }
