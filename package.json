@@ -14,7 +14,7 @@
     "worker:reporting": "node --max-old-space-size=512 scripts/customer-reporting-worker.mjs"
   },
   "dependencies": {
-    "@tabler/icons-react": "^3.41.1",
+    "@tabler/icons-react": "^3.55.0",
     "@types/pg": "^8.23.1",
     "lucide-react": "^1.60.0",
     "next": "16.5.0",
