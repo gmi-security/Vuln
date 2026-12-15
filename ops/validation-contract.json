@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "identityFields": ["repository", "commitSha", "treeSha", "lockfileSha256", "workflow", "job", "runId", "attempt", "releaseArtifactSha256"],
   "stages": [
     { "id": "preflight", "requiresTests": false },
     { "id": "dependencies", "requiresTests": false },

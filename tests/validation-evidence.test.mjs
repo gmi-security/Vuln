@@ -15,7 +15,7 @@ const now = Date.parse("2026-12-15T12:00:00Z");
 function fixture() {
   const expected = { repository: "gmi-security/Vuln", commitSha: sha, treeSha: tree,
     lockfileSha256: lock, workflow: "VULN Application Validation", job: "validate",
-    runId: 123, attempt: 2, artifactSha256: artifact };
+    runId: 123, attempt: 2, releaseArtifactSha256: artifact };
   const report = { version: 1, ...expected, contractSha256: digest,
     profile: "ci", platform: "linux", completedAt: "2026-12-15T11:00:00Z", ok: true,
     stages: contract.stages.map(({ id, requiresTests }) =>
@@ -42,7 +42,7 @@ test("missing, skipped and empty mandatory coverage is rejected", () => {
 });
 
 test("wrong source, attempt, artifact or contract is rejected", () => {
-  for (const field of ["commitSha", "treeSha", "lockfileSha256", "attempt", "artifactSha256", "workflow"]) {
+  for (const field of ["commitSha", "treeSha", "lockfileSha256", "attempt", "releaseArtifactSha256", "workflow"]) {
     const { expected, report } = fixture();
     report[field] = field === "attempt" ? 1 : "wrong";
     assert.equal(assessEvidenceReport(report, expected, { now }).code, "EVIDENCE_IDENTITY_MISMATCH", field);
