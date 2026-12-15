@@ -8,7 +8,7 @@ test("the local profile runs each registered check and never claims release evid
     seen.push(stage.id);
     return { exitCode: 0 };
   } });
-  assert.deepEqual(seen, ["lint", "types", "docs", "controller", "summary-worker", "reporting-worker"]);
+  assert.deepEqual(seen, ["lint", "types", "test-inventory", "docs", "controller", "summary-worker", "reporting-worker"]);
   assert.equal(result.ok, true);
   assert.equal(result.releaseEvidence, false);
   assert.equal(result.fullCi, false);

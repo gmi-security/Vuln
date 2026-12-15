@@ -6,6 +6,7 @@
     { "id": "security", "requiresTests": false },
     { "id": "lint", "requiresTests": false },
     { "id": "types", "requiresTests": false },
+    { "id": "test-inventory", "requiresTests": true },
     { "id": "unit", "requiresTests": true },
     { "id": "database", "requiresTests": true },
     { "id": "controller", "requiresTests": true },

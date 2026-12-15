@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 const stages = Object.freeze([
   { id: "lint", commands: [["node_modules/eslint/bin/eslint.js", "."]] },
   { id: "types", commands: [["node_modules/typescript/bin/tsc", "--noEmit", "--incremental", "false", "--pretty", "false"]] },
+  { id: "test-inventory", commands: [["--test", "tests/test-inventory.test.mjs"]] },
   { id: "docs", commands: [
     ["--test", "tests/documentation-links.test.mjs"],
     ["scripts/check-documentation.mjs", "README.md", "docs/index.md", "docs/controller-readonly.md", "docs/documentation-overhaul-plan.md", "docs/unified-deployment-plan.md", "docs/unified-controller-infrastructure-plan.md", "docs/readme-modernization-plan.md"],
