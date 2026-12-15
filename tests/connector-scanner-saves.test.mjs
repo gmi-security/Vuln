@@ -15,7 +15,12 @@ function fixtures(mode,failed=false){
  };
  return providers;
 }
-const methods={spiderfoot:'importFromSpiderfoot',artemis:'importFromArtemis',burp:'importFromBurp',vulners:'importFromVulners',bridge:'importFromVulnersBridge'};
+const methods={spiderfoot:'importFromSpiderfoot',artemis:'importFromArtemis',burp:'importFromBurp',vulners:'importFromVulners'};
+test('retired bridge inventory import makes no provider call or scoped save',async()=>{
+ const h=await mutationHarness({disk:{value:data()},providers:fixtures('bridge'),now});
+ const result=await h.store.importFromVulnersBridge();await h.flush();
+ assert.match(result.error,/retired/);assert.equal(h.lastScope(),undefined);assert.equal(h.saves.length,0);
+});
 for(const mode of Object.keys(methods))test(`${mode} import and repeat preserve complete records through scoped save and restart`,async()=>{
  const run=async baseline=>{const h=await mutationHarness({disk:{value:data()},providers:fixtures(mode),now,baseline});
   await h.store[methods[mode]]();await h.flush();h.assertPersisted();assert.notEqual(h.lastScope(),undefined);return h;};

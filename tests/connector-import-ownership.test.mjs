@@ -429,12 +429,12 @@ for(const provider of ['zap','vulners']){
   activeRoutes[provider]=[];assert.ok((await store.scanAction(second.id,'rescan')).error);assert.equal(activeLaunches.length,2);
  });
 }
-test('bridge inventory sweep uses approved customer ownership and never closes prior findings without completeness evidence',async()=>{
+test('retired bridge inventory sweep cannot launch or close prior findings',async()=>{
  const s=fixture();activeRoutes.vulners=[activeRoute('vulners')];
  for(const c of [acme,beacon])s.assets.set(c.id,{...device,id:c.id,identifier:c.id,hostname:c.id,ipAddresses:['10.0.0.1'],companyId:c.id,companyName:c.name,source:'manual'});
  s.findings.set('prior',{id:'prior',companyId:acme.id,connector:'vulners',cve:'CVE-2026-9999',asset:'10.0.0.1',status:'Open',severity:'High',cvss:8});
- const result=await store.importFromVulnersBridge();assert.equal(result.hostsScanned,1);assert.equal(activeLaunches.length,1);assert.equal(result.skipped,1);assert.equal(s.findings.get('prior').status,'Open');
- activeRoutes.vulners=[];assert.ok((await store.importFromVulnersBridge()).error);assert.equal(activeLaunches.length,1);
+ const result=await store.importFromVulnersBridge();assert.match(result.error,/retired/);assert.equal(activeLaunches.length,0);assert.equal(s.findings.get('prior').status,'Open');
+ activeRoutes.vulners=[];assert.ok((await store.importFromVulnersBridge()).error);assert.equal(activeLaunches.length,0);
 });
 
 test('ZAP polling exhaustion is failed coverage and never starts an active scan or publishes a report',async()=>{
