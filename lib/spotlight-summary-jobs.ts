@@ -23,8 +23,7 @@ export function createSpotlightSummaryJobs(db: Database) {
   async function assertReady() {
     const result=await db.query(`SELECT to_regclass('public.spotlight_summary_jobs') IS NOT NULL
       AND to_regclass('public.spotlight_summary_generations') IS NOT NULL AND to_regclass('public.spotlight_summary_current') IS NOT NULL
-      AND to_regclass('public.spotlight_summary_cves') IS NOT NULL AND to_regclass('public.spotlight_import_runs') IS NOT NULL
-      AND to_regclass('public.spotlight_import_current') IS NOT NULL AND to_regclass('public.spotlight_import_records') IS NOT NULL AS ready`);
+      AND to_regclass('public.spotlight_summary_cves') IS NOT NULL AS ready`);
     if (!result.rows[0]?.ready) throw new Error("Summary worker migrations are not installed.");
   }
   async function discover(values:readonly string[]) {
@@ -36,17 +35,22 @@ export function createSpotlightSummaryJobs(db: Database) {
         source_rows=g.source_rows FROM public.spotlight_summary_generations g
         WHERE j.company_id=ANY($1::text[]) AND j.model_version=$2 AND j.status<>'succeeded'
           AND (g.company_id,g.run_id,g.model_version)=(j.company_id,j.run_id,j.model_version)`,[customers,VERSION]);
-      await client.query(`UPDATE public.spotlight_summary_jobs j SET status='superseded',lease_token=NULL,lease_until=NULL,
-        finished_at=clock_timestamp(),updated_at=clock_timestamp()
-        WHERE j.company_id=ANY($1::text[]) AND j.model_version=$2 AND j.status IN ('queued','retry')
-          AND NOT EXISTS (SELECT 1 FROM public.spotlight_import_current c JOIN public.spotlight_import_runs r
-            ON r.id=c.run_id AND r.tenant_key=c.tenant_key WHERE c.tenant_key=j.company_id AND c.run_id=j.run_id AND r.status='completed')`,[customers,VERSION]);
+      // Schedule a fresh API scan for companies that have no active job and whose last summary
+      // is older than 6 hours (or have never had one). Each job gets a unique run ID.
       const inserted=await client.query(`INSERT INTO public.spotlight_summary_jobs(company_id,run_id,model_version)
-        SELECT c.tenant_key,c.run_id,$2 FROM public.spotlight_import_current c JOIN public.spotlight_import_runs r
-          ON r.id=c.run_id AND r.tenant_key=c.tenant_key
-        WHERE c.tenant_key=ANY($1::text[]) AND r.status='completed' AND r.finished_at IS NOT NULL
-          AND NOT EXISTS (SELECT 1 FROM public.spotlight_summary_generations g
-            WHERE g.company_id=c.tenant_key AND g.run_id=c.run_id AND g.model_version=$2)
+        SELECT t.company_id,gen_random_uuid(),$2
+        FROM unnest($1::text[]) AS t(company_id)
+        WHERE NOT EXISTS (
+          SELECT 1 FROM public.spotlight_summary_jobs j2
+          WHERE j2.company_id=t.company_id AND j2.model_version=$2 AND j2.status IN ('queued','running','retry')
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM public.spotlight_summary_current sc
+          JOIN public.spotlight_summary_generations sg
+            ON sg.company_id=sc.company_id AND sg.run_id=sc.run_id AND sg.model_version=sc.model_version
+          WHERE sc.company_id=t.company_id AND sg.model_version=$2
+            AND sg.built_at > clock_timestamp() - INTERVAL '6 hours'
+        )
         ON CONFLICT(company_id,run_id,model_version) DO NOTHING`,[customers,VERSION]);
       return inserted.rowCount ?? 0;
     });
