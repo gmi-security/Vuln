@@ -10,6 +10,14 @@ const parseEntries = buffer => Object.fromEntries(buffer.toString("utf8").split(
   .filter(Boolean).map(entry => { const separator = entry.indexOf("="); return separator < 1 ? [entry, ""] :
     [entry.slice(0, separator), entry.slice(separator + 1)]; }));
 const bool = (env, key) => env[key] === "true" ? true : env[key] === "false" ? false : null;
+async function startTicks(record) {
+  const stat = await readFile(join(record.base, "stat"), "utf8");
+  const end = stat.lastIndexOf(") ");
+  const fields = end < 0 ? [] : stat.slice(end + 2).trim().split(/\s+/);
+  const pid = Number(stat.slice(0, stat.indexOf(" ")));
+  if (pid !== record.pid || !/^\d+$/.test(fields[19] ?? "")) throw new Error("PROCESS_RECORD_INVALID");
+  return fields[19];
+}
 
 export async function systemdServiceOutput(unit) {
   const { stdout } = await run("systemctl", ["show", "--no-pager", "--property=ActiveState", "--property=MainPID", unit],
@@ -41,7 +49,10 @@ export async function inspectPm2Service(config, { procRoot = "/proc", serviceOut
       const parent = Number(status.match(/^PPid:\s+(\d+)/m)?.[1]);
       const uid = Number(status.match(/^Uid:\s+(\d+)/m)?.[1]);
       if (!validPid(pid) || !Number.isSafeInteger(parent) || !Number.isSafeInteger(uid)) return fail("PROCESS_RECORD_INVALID");
-      records.set(pid, { pid, parent, uid, base });
+      const record = { pid, parent, uid, base };
+      try { record.startTicks = await startTicks(record); }
+      catch (error) { if (["ENOENT", "ESRCH"].includes(error.code)) continue; throw error; }
+      records.set(pid, record);
     }
     const daemon = records.get(daemonPid);
     if (!daemon) return fail("DAEMON_UNAVAILABLE");
@@ -95,6 +106,10 @@ export async function inspectPm2Service(config, { procRoot = "/proc", serviceOut
     if (runtime.split !== true || runtime.sql !== true || runtime.schedulerEnabled === null ||
         !roles.worker || !roles.web || (runtime.summaryWorkerEnabled === true && !roles.summary) ||
         (runtime.reportingWorkerEnabled === true && !roles.reporting)) return fail("RUNTIME_TOPOLOGY_UNVERIFIED");
+    for (const pid of [daemonPid, supervisor.pid, ...Object.values(roles)]) {
+      const record = records.get(pid);
+      if (await startTicks(record) !== record.startTicks) return fail("PROCESS_IDENTITY_MISMATCH");
+    }
     return { ok: true, code: "PM2_TOPOLOGY_MATCH", daemonPid, supervisorPid: supervisor.pid,
       serviceUid: daemon.uid, cwd, runtime, roles };
   } catch { return fail("PM2_INSPECTION_FAILED"); }

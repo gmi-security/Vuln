@@ -21,6 +21,7 @@ test("PM2 inspection identifies the existing daemon and all application roles wi
     for (const [pid, ppid, command, environment] of records) {
       await mkdir(join(proc, String(pid)));
       await writeFile(join(proc, String(pid), "status"), `Pid:\t${pid}\nPPid:\t${ppid}\nUid:\t${pid === 200 ? 1002 : 0}\t0\t0\t0\n`);
+      await writeFile(join(proc, String(pid), "stat"), `${pid} (node) S ${Array(18).fill("0").join(" ")} ${pid * 10} 0\n`);
       await writeFile(join(proc, String(pid), "cmdline"), Buffer.from(command));
       await writeFile(join(proc, String(pid), "environ"), Buffer.from(environment));
     }
@@ -38,6 +39,22 @@ test("PM2 inspection identifies the existing daemon and all application roles wi
     assert.equal(JSON.stringify(result).includes("hidden"), false);
     assert.equal(result.serviceUid, 0);
     assert.equal(result.cwd, release);
+    let changed = false;
+    const reused = await inspectPm2Service({ serviceUnit: "pm2-root.service", runtimeUid: 0,
+      entrypoint: "scripts/start-app.mjs", nodeExecutable: "/usr/bin/node" }, {
+      procRoot: proc, serviceOutput: async () => "ActiveState=active\nMainPID=100\n",
+      readLink: async path => {
+        if (path.endsWith("101\\cwd") || path.endsWith("101/cwd")) {
+          if (!changed) {
+            changed = true;
+            await writeFile(join(proc, "101", "stat"), `101 (node) S ${Array(18).fill("0").join(" ")} 9999 0\n`);
+          }
+          return release;
+        }
+        return path.endsWith("cwd") ? release : "/usr/bin/node";
+      },
+    });
+    assert.equal(reused.code, "PROCESS_IDENTITY_MISMATCH");
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

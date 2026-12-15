@@ -19,7 +19,7 @@ On Linux, inspection reads `/etc/vuln/controller.json`, then any named state, PI
 }
 ```
 
-For an existing systemd-managed PM2 service, `serviceUnit` replaces `pidFile`; `stateFile` is optional. The controller asks `systemctl show` for the active service's `MainPID` and reads only that daemon's `/proc` descendants. It does not invoke `pm2`, which could create another daemon. It identifies exactly one application supervisor by its Node entrypoint, verifies its UID, executable and working directory, then checks each direct child's UID, executable, working directory, runtime script and role. Only whitelisted runtime booleans are reported; raw environment values are never returned. An ambiguous or incomplete topology fails closed. A PM2 name alone is not an identity proof.
+For an existing systemd-managed PM2 service, `serviceUnit` replaces `pidFile`; `stateFile` is optional. The controller asks `systemctl show` for the active service's `MainPID` and reads that daemon's `/proc` descendants. It does not invoke `pm2`, which could create another daemon. It identifies exactly one application supervisor by its Node entrypoint, verifies its UID, executable and working directory, then checks each direct child's UID, executable, working directory, runtime script and role. It rechecks PID start times after inspection to detect reuse during the scan. Only whitelisted runtime booleans are reported; raw environment values are never returned. An ambiguous or incomplete topology fails closed. A PM2 name alone is not an identity proof.
 
 ```json
 {
