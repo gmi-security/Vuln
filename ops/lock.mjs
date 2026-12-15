@@ -28,7 +28,7 @@ export async function acquireDeploymentLock(path, { ownerUid = 0, anchor = "/" }
     } finally { await handle.close(); }
   } catch { throw new Error("LOCK_RECORD_FAILED"); }
   let released = false;
-  return { operationId, async release() {
+  const assertOwner = async () => {
     try {
       if (released) throw Error();
       const current = await lstat(path);
@@ -38,6 +38,11 @@ export async function acquireDeploymentLock(path, { ownerUid = 0, anchor = "/" }
           !ownerInfo.isFile() || ownerInfo.isSymbolicLink() || ownerInfo.nlink !== 1 ||
           (ownerUid !== null && (current.uid !== ownerUid || ownerInfo.uid !== ownerUid)) ||
           owner.version !== 1 || owner.operationId !== operationId) throw Error();
+    } catch { throw new Error("LOCK_OWNERSHIP_CHANGED"); }
+  };
+  return { operationId, assertOwner, async release() {
+    try {
+      await assertOwner();
       await unlink(ownerPath);
       await rmdir(path);
       released = true;

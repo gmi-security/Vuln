@@ -1,0 +1,49 @@
+import { join } from "node:path";
+import { acquireDeploymentLock } from "./lock.mjs";
+import { beginJournal, appendJournal } from "./journal.mjs";
+
+const required = ["verifyEvidence", "inspectCurrent", "checkResources", "build", "verifyArtifact",
+  "reconcileSchedulers", "freezeAdmission", "drain", "activate", "verifyActive"];
+const requireProof = (value, key, code) => { if (value?.[key] !== true) throw new Error(code); };
+
+// This runner accepts only explicitly supplied, independently reviewed adapters.
+// On any failure the lock and journal remain for operator reconciliation.
+export async function runDeploymentTransaction({ lockPath, journalRoot, sourceSha, anchor = "/", ownerUid = 0,
+  adapters } = {}) {
+  if (!/^[a-f0-9]{40}$/.test(sourceSha ?? "") || !adapters ||
+      required.some(name => typeof adapters[name] !== "function")) throw new Error("TRANSACTION_CONFIG_INVALID");
+  const lock = await acquireDeploymentLock(lockPath, { anchor, ownerUid });
+  const journalPath = join(journalRoot, lock.operationId);
+  await beginJournal(journalPath, { operationId: lock.operationId, sourceSha }, { anchor, ownerUid });
+  const context = Object.freeze({ operationId: lock.operationId, sourceSha });
+  requireProof(await adapters.verifyEvidence(context), "trusted", "CI_EVIDENCE_UNVERIFIED");
+  const before = await adapters.inspectCurrent(context);
+  if (!before?.generation || typeof before.generation !== "string") throw new Error("RUNTIME_GENERATION_UNVERIFIED");
+  await lock.assertOwner();
+  requireProof(await adapters.checkResources({ ...context, phase: "build" }), "ok", "RESOURCES_UNAVAILABLE");
+  await adapters.build(context);
+  requireProof(await adapters.verifyArtifact(context), "ok", "ARTIFACT_UNVERIFIED");
+  await appendJournal(journalPath, lock.operationId, "BUILT");
+  requireProof(await adapters.reconcileSchedulers(context), "exclusive", "SCHEDULER_OWNERSHIP_UNVERIFIED");
+  requireProof(await adapters.freezeAdmission(context), "frozen", "ADMISSION_NOT_FROZEN");
+  await lock.assertOwner();
+  await appendJournal(journalPath, lock.operationId, "DRAINING");
+  const drained = await adapters.drain(context);
+  requireProof(drained, "writersExited", "WRITER_DRAIN_UNVERIFIED");
+  requireProof(drained, "checkpointsDurable", "CHECKPOINTS_UNVERIFIED");
+  await appendJournal(journalPath, lock.operationId, "DRAINED");
+  requireProof(await adapters.checkResources({ ...context, phase: "activation" }), "ok", "RESOURCES_UNAVAILABLE");
+  const current = await adapters.inspectCurrent(context);
+  if (current?.generation !== before.generation) throw new Error("RUNTIME_GENERATION_CHANGED");
+  await lock.assertOwner();
+  await appendJournal(journalPath, lock.operationId, "ACTIVATING");
+  await adapters.activate(context);
+  await appendJournal(journalPath, lock.operationId, "VERIFYING");
+  const active = await adapters.verifyActive(context);
+  for (const key of ["readReady", "writeReady", "writerExclusive", "releaseMatch", "schedulerExclusive"])
+    requireProof(active, key, "ACTIVATION_UNVERIFIED");
+  await lock.assertOwner();
+  await appendJournal(journalPath, lock.operationId, "ACTIVE");
+  await lock.release();
+  return { ok: true, code: "DEPLOYMENT_VERIFIED", operationId: lock.operationId, journalPath };
+}

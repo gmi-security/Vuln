@@ -1,0 +1,96 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, readdir, rm, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { runDeploymentTransaction } from "../ops/transaction.mjs";
+import { inspectJournal } from "../ops/journal.mjs";
+
+const sha = "a".repeat(40);
+const adapters = () => ({ verifyEvidence: async () => ({ trusted: true }),
+  inspectCurrent: async () => ({ generation: "old-generation" }),
+  checkResources: async () => ({ ok: true }), build: async () => {},
+  verifyArtifact: async () => ({ ok: true }), reconcileSchedulers: async () => ({ exclusive: true }),
+  freezeAdmission: async () => ({ frozen: true }),
+  drain: async () => ({ writersExited: true, checkpointsDurable: true }),
+  activate: async () => {}, verifyActive: async () => ({ readReady: true, writeReady: true,
+    writerExclusive: true, releaseMatch: true, schedulerExclusive: true }) });
+async function fixture() {
+  const root = await mkdtemp(join(tmpdir(), "vuln-transaction-"));
+  const journalRoot = join(root, "journals");
+  await mkdir(journalRoot, { mode: 0o700 });
+  return { root, journalRoot, lockPath: join(root, "lock"), sourceSha: sha, anchor: root, ownerUid: null };
+}
+
+test("verified transaction advances the journal and releases its exclusive lock", async () => {
+  const f = await fixture();
+  try {
+    const result = await runDeploymentTransaction({ ...f, adapters: adapters() });
+    assert.equal(result.code, "DEPLOYMENT_VERIFIED");
+    assert.equal((await inspectJournal(result.journalPath)).phase, "ACTIVE");
+    assert.deepEqual(await readdir(f.root), ["journals"]);
+  } finally { await rm(f.root, { recursive: true, force: true }); }
+});
+
+test("each failed operation leaves a locked journal requiring reconciliation", async () => {
+  for (const failed of ["verifyEvidence", "build", "verifyArtifact", "reconcileSchedulers",
+    "freezeAdmission", "drain", "activate", "verifyActive"]) {
+    const f = await fixture();
+    try {
+      const steps = adapters();
+      steps[failed] = async () => { throw new Error("INJECTED_FAILURE"); };
+      await assert.rejects(() => runDeploymentTransaction({ ...f, adapters: steps }), /INJECTED_FAILURE/);
+      assert.ok((await readdir(f.root)).includes("lock"), failed);
+      const journals = await readdir(f.journalRoot);
+      assert.equal(journals.length, 1);
+      assert.equal((await inspectJournal(join(f.journalRoot, journals[0]))).code, "RECOVERY_REQUIRED");
+    } finally { await rm(f.root, { recursive: true, force: true }); }
+  }
+});
+
+test("concurrent attempt cannot enter while first transaction owns the lock", async () => {
+  const f = await fixture();
+  let entered, resume;
+  const blocked = new Promise(resolve => { entered = resolve; });
+  const paused = new Promise(resolve => { resume = resolve; });
+  try {
+    const steps = adapters();
+    steps.build = async () => { entered(); await paused; };
+    const first = runDeploymentTransaction({ ...f, adapters: steps });
+    await blocked;
+    await assert.rejects(() => runDeploymentTransaction({ ...f, adapters: adapters() }), /OPERATION_BUSY/);
+    resume();
+    assert.equal((await first).ok, true);
+  } finally { resume?.(); await rm(f.root, { recursive: true, force: true }); }
+});
+
+test("resource and generation changes before activation retain the lock", async () => {
+  for (const changed of ["resources", "generation"]) {
+    const f = await fixture();
+    try {
+      const steps = adapters();
+      if (changed === "resources") steps.checkResources = async ({ phase }) => ({ ok: phase === "build" });
+      else { let reads = 0; steps.inspectCurrent = async () => ({ generation: ++reads === 1 ? "old" : "new" }); }
+      await assert.rejects(() => runDeploymentTransaction({ ...f, adapters: steps }),
+        changed === "resources" ? /RESOURCES_UNAVAILABLE/ : /RUNTIME_GENERATION_CHANGED/);
+      assert.ok((await readdir(f.root)).includes("lock"));
+    } finally { await rm(f.root, { recursive: true, force: true }); }
+  }
+});
+
+test("changed lock ownership prevents activation", async () => {
+  const f = await fixture();
+  let activated = false;
+  try {
+    const steps = adapters();
+    steps.drain = async () => {
+      const path = join(f.lockPath, "owner.json");
+      const owner = JSON.parse(await readFile(path, "utf8"));
+      await writeFile(path, JSON.stringify({ ...owner, operationId: "b".repeat(36) }));
+      return { writersExited: true, checkpointsDurable: true };
+    };
+    steps.activate = async () => { activated = true; };
+    await assert.rejects(() => runDeploymentTransaction({ ...f, adapters: steps }), /LOCK_OWNERSHIP_CHANGED/);
+    assert.equal(activated, false);
+  } finally { await rm(f.root, { recursive: true, force: true }); }
+});

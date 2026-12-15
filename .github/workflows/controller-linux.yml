@@ -29,6 +29,7 @@ jobs:
             tests/controller-readiness.test.mjs \
             tests/deployment-journal.test.mjs \
             tests/deployment-lock.test.mjs \
+            tests/deployment-transaction.test.mjs \
             tests/host-inspection.test.mjs \
             tests/pm2-inspection.test.mjs \
             tests/resources.test.mjs \

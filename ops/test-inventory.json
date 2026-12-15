@@ -71,6 +71,7 @@
     "tests/defender.test.mjs",
     "tests/deployment-journal.test.mjs",
     "tests/deployment-lock.test.mjs",
+    "tests/deployment-transaction.test.mjs",
     "tests/documentation-links.test.mjs",
     "tests/elastic-dashboard.test.mjs",
     "tests/elastic-scanner-export.test.mjs",
