@@ -10,6 +10,7 @@
     "tests/artifact-integrity.test.mjs",
     "tests/background-job-runs.test.mjs",
     "tests/committed-cache.test.mjs",
+    "tests/company-cve-counts.test.mjs",
     "tests/company-name.test.mjs",
     "tests/connector-import-ownership.test.mjs",
     "tests/connector-import-result.test.mjs",
