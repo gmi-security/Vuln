@@ -1,6 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runValidation, parseArguments } from "../scripts/testing/validation.mjs";
+import { readFileSync } from "node:fs";
+
+test("unit stage executes every explicitly inventoried unit entry", async () => {
+  const inventory = JSON.parse(readFileSync(new URL("../ops/test-inventory.json", import.meta.url), "utf8"));
+  let command;
+  await runValidation({ profile: "child", child: "unit", execute: async stage => {
+    command = stage.commands[0];
+    return { exitCode: 0 };
+  } });
+  assert.deepEqual(command, ["--experimental-vm-modules", "--test", ...inventory.unit]);
+});
 
 test("the local profile runs each registered check and never claims release evidence", async () => {
   const seen = [];
@@ -8,7 +19,7 @@ test("the local profile runs each registered check and never claims release evid
     seen.push(stage.id);
     return { exitCode: 0 };
   } });
-  assert.deepEqual(seen, ["lint", "types", "test-inventory", "docs", "controller", "summary-worker", "reporting-worker"]);
+  assert.deepEqual(seen, ["lint", "types", "test-inventory", "unit", "docs", "controller", "summary-worker", "reporting-worker"]);
   assert.equal(result.ok, true);
   assert.equal(result.releaseEvidence, false);
   assert.equal(result.fullCi, false);
