@@ -10,7 +10,7 @@
     "lint": "eslint",
     "validate": "node scripts/testing/validation.mjs",
     "validate:child": "node scripts/testing/validation.mjs --child",
-    "check:docs": "node --test tests/documentation-links.test.mjs && node scripts/check-documentation.mjs README.md docs/index.md docs/documentation-overhaul-plan.md docs/unified-deployment-plan.md docs/unified-controller-infrastructure-plan.md docs/readme-modernization-plan.md",
+    "check:docs": "node --test tests/documentation-links.test.mjs && node scripts/check-documentation.mjs README.md docs/index.md docs/controller-readonly.md docs/documentation-overhaul-plan.md docs/unified-deployment-plan.md docs/unified-controller-infrastructure-plan.md docs/readme-modernization-plan.md",
     "build:summary-worker": "tsc -p tsconfig.summary-worker.json",
     "worker:summary": "node --max-old-space-size=1024 scripts/spotlight-summary-worker.mjs",
     "build:reporting-worker": "tsc -p tsconfig.reporting-worker.json",

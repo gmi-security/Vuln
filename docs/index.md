@@ -6,6 +6,7 @@ This index is a starting point for navigating the repository. Documents linked h
 | --- | --- |
 | Understand the application | [README](../README.md) and the relevant routes under [app](../app) |
 | Plan the deployment controller | [Unified deployment plan](unified-deployment-plan.md) and [controller infrastructure plan](unified-controller-infrastructure-plan.md) |
+| Inspect the controller work in progress | [Read-only controller commands and limits](controller-readonly.md) |
 | Follow the documentation work | [Documentation overhaul plan](documentation-overhaul-plan.md), [inventory](documentation-inventory.md), [baseline evidence](evidence/deployment-documentation-baseline-20261214.md) and [README plan](readme-modernization-plan.md) |
 | Understand runtime and persistence | [Responsive runtime plan](responsive-runtime-plan.md), [storage recovery](operations/storage-recovery.md) and [platform store cutover](platform-store-cutover.md) |
 | Review database changes | [Migration inventory](db-migration-inventory.md) and [SQL documents](sql) |

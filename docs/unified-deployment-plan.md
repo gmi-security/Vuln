@@ -2,7 +2,7 @@
 
 Status: **proposal only; not authorization to deploy**. Baseline: main commit `12386d8ffdab4a7d26242493f2fbad3518726652`. This branch is for planning and review. No workflows, runtime settings, infrastructure, credentials, schema, or application code are changed by this document.
 
-**Implementation progress:** A partial local validation runner now exists at `scripts/testing/validation.mjs`. It checks lint, types, selected documentation and both worker builds; it does not yet run the full test/security/build matrix or produce release evidence. Its CI profile intentionally fails closed. The privileged controller and host integration are not implemented.
+**Implementation progress:** A partial local validation runner exists at `scripts/testing/validation.mjs`. It checks lint, types, selected documentation and both worker builds; it does not yet run the full test/security/build matrix or produce release evidence. Its CI profile intentionally fails closed. A versioned report assessor and [read-only controller inspection commands](controller-readonly.md) are in development. The controller is not independently installed; privileged deployment, host integration and trusted CI verification are not implemented.
 
 ## 1. Objective and scope
 

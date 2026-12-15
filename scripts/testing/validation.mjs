@@ -7,9 +7,9 @@ const stages = Object.freeze([
   { id: "types", commands: [["node_modules/typescript/bin/tsc", "--noEmit", "--incremental", "false", "--pretty", "false"]] },
   { id: "docs", commands: [
     ["--test", "tests/documentation-links.test.mjs"],
-    ["scripts/check-documentation.mjs", "README.md", "docs/index.md", "docs/documentation-overhaul-plan.md", "docs/unified-deployment-plan.md", "docs/unified-controller-infrastructure-plan.md", "docs/readme-modernization-plan.md"],
+    ["scripts/check-documentation.mjs", "README.md", "docs/index.md", "docs/controller-readonly.md", "docs/documentation-overhaul-plan.md", "docs/unified-deployment-plan.md", "docs/unified-controller-infrastructure-plan.md", "docs/readme-modernization-plan.md"],
   ] },
-  { id: "controller-readiness", commands: [["--test", "tests/controller-readiness.test.mjs"]] },
+  { id: "controller", commands: [["--test", "tests/controller-readiness.test.mjs", "tests/host-inspection.test.mjs", "tests/controller-commands.test.mjs", "tests/validation-evidence.test.mjs"]] },
   { id: "summary-worker", commands: [["node_modules/typescript/bin/tsc", "-p", "tsconfig.summary-worker.json"]] },
   { id: "reporting-worker", commands: [["node_modules/typescript/bin/tsc", "-p", "tsconfig.reporting-worker.json"]] },
 ]);
