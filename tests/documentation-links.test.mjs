@@ -35,3 +35,11 @@ test("ignores fragment-only links inside fenced blocks and recognizes duplicate 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("heading slugs discard complete tags and an unmatched angle bracket", async () => {
+  const root = await mkdtemp(join(tmpdir(), "vuln-docs-"));
+  try {
+    await writeFile(join(root, "README.md"), "# Hello <em>world</em>\n[Complete](#hello-world)\n# Topic <script\n[Incomplete](#topic-script)\n");
+    assert.deepEqual(await checkDocuments(root, ["README.md"]), []);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

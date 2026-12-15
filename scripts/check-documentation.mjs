@@ -15,13 +15,23 @@ function withoutFences(text) {
   }).join("\n");
 }
 
+function withoutHeadingTags(value) {
+  let plain = "";
+  for (let index = 0; index < value.length; index++) {
+    if (value[index] !== "<") { plain += value[index]; continue; }
+    const end = value.indexOf(">", index + 1);
+    if (end >= 0) index = end;
+  }
+  return plain;
+}
+
 function headings(text) {
   const seen = new Map();
   const result = new Set();
   for (const line of withoutFences(text).split("\n")) {
     const match = line.match(/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/);
     if (!match) continue;
-    const base = match[1].toLowerCase().replace(/<[^>]*>/g, "").replace(/[^\p{L}\p{N}_\-\s]/gu, "").replace(/\s/g, "-");
+    const base = withoutHeadingTags(match[1]).toLowerCase().replace(/[^\p{L}\p{N}_\-\s]/gu, "").replace(/\s/g, "-");
     const count = seen.get(base) || 0;
     seen.set(base, count + 1);
     result.add(count ? `${base}-${count}` : base);
