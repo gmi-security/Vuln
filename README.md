@@ -26,11 +26,11 @@ Consult the source and the linked references below for permissions, customer sco
 
 | Workstream | Status |
 | --- | --- |
-| Unified deployment controller | In development. A partial local validation runner is available; the controller, full CI evidence, isolated releases and recovery remain planned. |
-| Documentation modernization | Planned across the repository, including architecture, integrations, operations and historical records. |
+| Unified deployment controller | In development. Read-only inspection, authenticated evidence verification, protected bundle publication and an isolated transaction runner exist. Complete CI production, installed lifecycle commands, immutable application releases and recovery remain open. |
+| Documentation modernization | Underway across the repository, including architecture, integrations, operations and historical records. |
 | Product roadmap | Further priorities and their order need review against current merged work and operator evidence. |
 
-The proposed `sudo vuln deploy` command is **not yet an installed or verified deployment method**. See the [controller integration plan](docs/unified-controller-infrastructure-plan.md) for its requirements and rollout gates.
+The proposed `sudo vuln deploy` command is **not yet an installed or verified deployment method**. See the [controller development status](docs/controller-readonly.md) and [integration plan](docs/unified-controller-infrastructure-plan.md) for current boundaries and rollout gates.
 
 ## Architecture
 
@@ -51,7 +51,7 @@ npm run dev
 
 Use isolated test data, a non-production database and synthetic or disabled integrations. `VULN_DISABLE_SCHEDULER` does not disable every manual integration action; do not provide production credentials to a development or test environment. Review [.env.example](.env.example) before configuration and keep secrets outside the repository.
 
-Run `npm run validate` for the partial local validation profile, or `npm run validate:child -- docs` for its documentation check. The current local profile checks lint, types, selected documentation and both worker builds. It does not install dependencies, run the full regression suite or establish deployment readiness. `npm run validate -- --ci` intentionally fails until full mandatory CI coverage and its evidence contract exist.
+Run `npm run validate` for the partial local validation profile, or `npm run validate:child -- docs` for its documentation check. The current local profile checks lint, types, the inventoried unit suite, controller tests, selected documentation and both worker builds. It does not install dependencies or run the full database, security, browser and built-app matrix. `npm run validate -- --ci` intentionally fails until the full mandatory CI producer is implemented.
 
 Other existing scripts include `npm run lint`, `npm run build`, `npm run build:summary-worker` and `npm run build:reporting-worker`. Confirm the appropriate Node/npm versions and run the relevant tests for a change; the production runtime and current deployment are not verified by this README.
 
