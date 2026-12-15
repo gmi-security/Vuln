@@ -7,14 +7,18 @@ import { runDeploymentTransaction } from "../ops/transaction.mjs";
 import { inspectJournal } from "../ops/journal.mjs";
 
 const sha = "a".repeat(40);
-const adapters = () => ({ verifyEvidence: async ({ sourceSha }) => ({ trusted: true, sourceSha }),
+const artifactDigest = "c".repeat(64);
+const adapters = () => ({ verifyEvidence: async ({ sourceSha }) => ({ trusted: true, sourceSha,
+  treeSha: "b".repeat(40), runId: 42, attempt: 2, releaseArtifactSha256: artifactDigest }),
   inspectCurrent: async () => ({ generation: "old-generation" }),
   checkResources: async () => ({ ok: true }), build: async () => {},
-  verifyArtifact: async () => ({ ok: true }), reconcileSchedulers: async () => ({ exclusive: true }),
+  verifyArtifact: async ({ sourceSha }) => ({ ok: true, sourceSha, digest: artifactDigest }),
+  reconcileSchedulers: async () => ({ exclusive: true }),
   freezeAdmission: async () => ({ frozen: true }),
   drain: async () => ({ writersExited: true, checkpointsDurable: true }),
   activate: async () => {}, verifyActive: async ({ operationId, sourceSha }) => ({ readReady: true, writeReady: true,
-    writerExclusive: true, releaseMatch: true, schedulerExclusive: true, operationId, sourceSha }) });
+    writerExclusive: true, releaseMatch: true, schedulerExclusive: true, operationId, sourceSha,
+    releaseArtifactSha256: artifactDigest }) });
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "vuln-transaction-"));
   const journalRoot = join(root, "journals");
@@ -101,6 +105,23 @@ test("evidence and active verification must match this source and operation", as
         releaseMatch: true, schedulerExclusive: true, operationId: "wrong", sourceSha: sha });
       await assert.rejects(() => runDeploymentTransaction({ ...f, adapters: steps }),
         mismatch === "evidence" ? /CI_SOURCE_MISMATCH/ : /ACTIVATION_IDENTITY_MISMATCH/);
+      assert.ok((await readdir(f.root)).includes("lock"));
+    } finally { await rm(f.root, { recursive: true, force: true }); }
+  }
+});
+
+test("artifact and active release must match the digest authenticated for this transaction", async () => {
+  for (const phase of ["artifact", "active"]) {
+    const f = await fixture();
+    try {
+      const steps = adapters();
+      if (phase === "artifact") steps.verifyArtifact = async () => ({ ok: true, sourceSha: sha,
+        digest: "d".repeat(64) });
+      else steps.verifyActive = async ({ operationId, sourceSha }) => ({ readReady: true,
+        writeReady: true, writerExclusive: true, releaseMatch: true, schedulerExclusive: true,
+        operationId, sourceSha, releaseArtifactSha256: "d".repeat(64) });
+      await assert.rejects(() => runDeploymentTransaction({ ...f, adapters: steps }),
+        phase === "artifact" ? /ARTIFACT_IDENTITY_MISMATCH/ : /ACTIVATION_ARTIFACT_MISMATCH/);
       assert.ok((await readdir(f.root)).includes("lock"));
     } finally { await rm(f.root, { recursive: true, force: true }); }
   }

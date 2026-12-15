@@ -2,11 +2,18 @@ import { createHash } from "node:crypto";
 import { lstat, mkdir, open, readFile, readdir } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 
-const transitions = Object.freeze({ PREPARED: ["BUILT", "STOPPED"], BUILT: ["DRAINING", "STOPPED"],
+const transitions = Object.freeze({ PREPARED: ["EVIDENCE_VERIFIED", "STOPPED"],
+  EVIDENCE_VERIFIED: ["BUILT", "STOPPED"], BUILT: ["DRAINING", "STOPPED"],
   DRAINING: ["DRAINED", "STOPPED"], DRAINED: ["ACTIVATING", "STOPPED"],
   ACTIVATING: ["VERIFYING", "STOPPED"], VERIFYING: ["ACTIVE", "STOPPED"], ACTIVE: [], STOPPED: [] });
 const digest = body => createHash("sha256").update(JSON.stringify(body)).digest("hex");
 const filename = sequence => `${String(sequence).padStart(6, "0")}.json`;
+const validEvidence = evidence => evidence && typeof evidence === "object" &&
+  Object.keys(evidence).sort().join() === "attempt,releaseArtifactSha256,runId,treeSha" &&
+  /^[a-f0-9]{40}$/.test(evidence.treeSha ?? "") &&
+  /^[a-f0-9]{64}$/.test(evidence.releaseArtifactSha256 ?? "") &&
+  Number.isSafeInteger(evidence.runId) && evidence.runId > 0 &&
+  Number.isSafeInteger(evidence.attempt) && evidence.attempt > 0;
 
 async function protectedParent(path, anchor, ownerUid) {
   const relation = relative(anchor, dirname(path));
@@ -38,6 +45,7 @@ async function readRecords(path) {
   const names = (await readdir(path)).sort();
   if (!names.length) throw new Error("JOURNAL_INVALID");
   let previous = null;
+  let evidenceBinding = null;
   for (let sequence = 0; sequence < names.length; sequence++) {
     if (names[sequence] !== filename(sequence)) throw new Error("JOURNAL_INVALID");
     const recordPath = join(path, names[sequence]);
@@ -46,6 +54,10 @@ async function readRecords(path) {
         (process.platform !== "win32" && (info.mode & 0o077))) throw new Error("JOURNAL_INVALID");
     const record = JSON.parse(await readFile(recordPath, "utf8"));
     const { checksum, ...body } = record;
+    if (record.phase === "EVIDENCE_VERIFIED") {
+      if (!validEvidence(record.evidence)) throw new Error("JOURNAL_INVALID");
+      evidenceBinding = record.evidence;
+    } else if (record.evidence !== undefined) throw new Error("JOURNAL_INVALID");
     if (record.version !== 1 || record.sequence !== sequence || !Object.hasOwn(transitions, record.phase) ||
         !/^[a-f0-9-]{36}$/.test(record.operationId ?? "") || !/^[a-f0-9]{40}$/.test(record.sourceSha ?? "") ||
         record.previous !== (previous?.checksum ?? null) || checksum !== digest(body) ||
@@ -53,7 +65,7 @@ async function readRecords(path) {
           !transitions[previous.phase].includes(record.phase)))) throw new Error("JOURNAL_INVALID");
     previous = record;
   }
-  return previous;
+  return { ...previous, evidenceBinding };
 }
 
 export async function beginJournal(path, { operationId, sourceSha }, { anchor = "/", ownerUid = 0 } = {}) {
@@ -66,13 +78,16 @@ export async function beginJournal(path, { operationId, sourceSha }, { anchor = 
   await durableWrite(join(path, filename(0)), { ...body, checksum: digest(body) });
 }
 
-export async function appendJournal(path, operationId, phase) {
+export async function appendJournal(path, operationId, phase, evidence) {
   let current;
   try { current = await readRecords(path); } catch { throw new Error("JOURNAL_INVALID"); }
   if (current.operationId !== operationId) throw new Error("JOURNAL_OWNER_MISMATCH");
   if (!transitions[current.phase].includes(phase)) throw new Error("JOURNAL_TRANSITION_INVALID");
+  if (phase === "EVIDENCE_VERIFIED" ? !validEvidence(evidence) : evidence !== undefined)
+    throw new Error("JOURNAL_INPUT_INVALID");
   const body = { version: 1, sequence: current.sequence + 1, phase, operationId,
-    sourceSha: current.sourceSha, previous: current.checksum };
+    sourceSha: current.sourceSha, previous: current.checksum,
+    ...(evidence === undefined ? {} : { evidence }) };
   await durableWrite(join(path, filename(body.sequence)), { ...body, checksum: digest(body) });
 }
 
@@ -81,6 +96,7 @@ export async function inspectJournal(path) {
     const current = await readRecords(path);
     const ok = current.phase === "ACTIVE";
     return { ok, code: ok ? "TRANSACTION_COMPLETE" : "RECOVERY_REQUIRED",
-      phase: current.phase, sequence: current.sequence };
+      phase: current.phase, sequence: current.sequence,
+      ...(current.evidenceBinding ? { evidence: current.evidenceBinding } : {}) };
   } catch { return { ok: false, code: "JOURNAL_INVALID" }; }
 }

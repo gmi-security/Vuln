@@ -19,35 +19,49 @@ export async function runDeploymentTransaction({ lockPath, journalRoot, sourceSh
   const evidence = await adapters.verifyEvidence(context);
   requireProof(evidence, "trusted", "CI_EVIDENCE_UNVERIFIED");
   if (evidence.sourceSha !== sourceSha) throw new Error("CI_SOURCE_MISMATCH");
-  const before = await adapters.inspectCurrent(context);
+  if (!/^[a-f0-9]{64}$/.test(evidence.releaseArtifactSha256 ?? "") ||
+      !/^[a-f0-9]{40}$/.test(evidence.treeSha ?? "") ||
+      !Number.isSafeInteger(evidence.runId) || evidence.runId < 1 ||
+      !Number.isSafeInteger(evidence.attempt) || evidence.attempt < 1)
+    throw new Error("CI_EVIDENCE_IDENTITY_INVALID");
+  const verified = Object.freeze({ ...context, evidence: Object.freeze({
+    treeSha: evidence.treeSha, runId: evidence.runId, attempt: evidence.attempt,
+    releaseArtifactSha256: evidence.releaseArtifactSha256 }) });
+  await appendJournal(journalPath, lock.operationId, "EVIDENCE_VERIFIED", verified.evidence);
+  const before = await adapters.inspectCurrent(verified);
   if (!before?.generation || typeof before.generation !== "string") throw new Error("RUNTIME_GENERATION_UNVERIFIED");
   await lock.assertOwner();
-  requireProof(await adapters.checkResources({ ...context, phase: "build" }), "ok", "RESOURCES_UNAVAILABLE");
-  await adapters.build(context);
-  requireProof(await adapters.verifyArtifact(context), "ok", "ARTIFACT_UNVERIFIED");
+  requireProof(await adapters.checkResources({ ...verified, phase: "build" }), "ok", "RESOURCES_UNAVAILABLE");
+  await adapters.build(verified);
+  const artifact = await adapters.verifyArtifact(verified);
+  requireProof(artifact, "ok", "ARTIFACT_UNVERIFIED");
+  if (artifact.sourceSha !== sourceSha || artifact.digest !== evidence.releaseArtifactSha256)
+    throw new Error("ARTIFACT_IDENTITY_MISMATCH");
   await appendJournal(journalPath, lock.operationId, "BUILT");
-  requireProof(await adapters.reconcileSchedulers(context), "exclusive", "SCHEDULER_OWNERSHIP_UNVERIFIED");
+  requireProof(await adapters.reconcileSchedulers(verified), "exclusive", "SCHEDULER_OWNERSHIP_UNVERIFIED");
   await lock.assertOwner();
   await appendJournal(journalPath, lock.operationId, "DRAINING");
-  requireProof(await adapters.freezeAdmission(context), "frozen", "ADMISSION_NOT_FROZEN");
-  const drained = await adapters.drain(context);
+  requireProof(await adapters.freezeAdmission(verified), "frozen", "ADMISSION_NOT_FROZEN");
+  const drained = await adapters.drain(verified);
   requireProof(drained, "writersExited", "WRITER_DRAIN_UNVERIFIED");
   requireProof(drained, "checkpointsDurable", "CHECKPOINTS_UNVERIFIED");
   await appendJournal(journalPath, lock.operationId, "DRAINED");
-  requireProof(await adapters.checkResources({ ...context, phase: "activation" }), "ok", "RESOURCES_UNAVAILABLE");
-  const current = await adapters.inspectCurrent(context);
+  requireProof(await adapters.checkResources({ ...verified, phase: "activation" }), "ok", "RESOURCES_UNAVAILABLE");
+  const current = await adapters.inspectCurrent(verified);
   if (current?.generation !== before.generation &&
       !(current?.generation === null && current?.priorGenerationExited === true))
     throw new Error("RUNTIME_GENERATION_CHANGED");
   await lock.assertOwner();
   await appendJournal(journalPath, lock.operationId, "ACTIVATING");
-  await adapters.activate(context);
+  await adapters.activate(verified);
   await appendJournal(journalPath, lock.operationId, "VERIFYING");
-  const active = await adapters.verifyActive(context);
+  const active = await adapters.verifyActive(verified);
   for (const key of ["readReady", "writeReady", "writerExclusive", "releaseMatch", "schedulerExclusive"])
     requireProof(active, key, "ACTIVATION_UNVERIFIED");
   if (active.operationId !== lock.operationId || active.sourceSha !== sourceSha)
     throw new Error("ACTIVATION_IDENTITY_MISMATCH");
+  if (active.releaseArtifactSha256 !== evidence.releaseArtifactSha256)
+    throw new Error("ACTIVATION_ARTIFACT_MISMATCH");
   await lock.assertOwner();
   await appendJournal(journalPath, lock.operationId, "ACTIVE");
   await lock.release();
