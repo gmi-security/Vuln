@@ -90,6 +90,23 @@ try {
   settings=(await pool.query("SELECT current_setting('enable_nestloop') nested,current_setting('statement_timeout') timeout")).rows[0];
   assert.deepEqual(settings,{nested:'on',timeout:'30s'});
   console.log('PASS actual statement timeout retains prior publication and resets session settings');
+
+  // Reproduce an earlier cleanup that drained an old run but left its discovery checkpoints.
+  await pool.query('DELETE FROM spotlight_import_records WHERE run_id=$1', [seed.id]);
+  await pool.query('DELETE FROM spotlight_import_ids WHERE run_id=$1', [seed.id]);
+  await store.pruneSpotlightRuns(tenant);
+  await store.pruneSpotlightRuns(tenant);
+  assert.equal(await current(), fresh.id);
+  const remaining = await pool.query(`SELECT r.id, r.status,
+    (SELECT count(*)::int FROM spotlight_import_partitions p WHERE p.run_id=r.id) AS partitions,
+    (SELECT count(*)::int FROM spotlight_import_ids i WHERE i.run_id=r.id) AS ids,
+    (SELECT count(*)::int FROM spotlight_import_records f WHERE f.run_id=r.id) AS records
+    FROM spotlight_import_runs r WHERE r.tenant_key=$1 ORDER BY r.started_at`, [tenant]);
+  assert.deepEqual(remaining.rows, [
+    {id: fresh.id, status: 'completed', partitions: 1, ids: 100000, records: 100000},
+    {id: bad.id, status: 'running', partitions: 1, ids: 100, records: 100},
+  ]);
+  console.log('PASS old partitioned runs are pruned while published and running imports retain their data');
 } finally {
   await pool?.end();
   if(created)await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);

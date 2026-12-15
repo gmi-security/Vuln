@@ -754,6 +754,8 @@ export function createSpotlightRecordStore(db: Database) {
         if ((deleted.rowCount ?? 0) < 10000) break;
         await new Promise<void>(resolve => setImmediate(resolve));
       }
+      await db.query(`DELETE FROM spotlight_import_partitions p WHERE p.run_id = $1::uuid AND p.tenant_key = $2
+        AND NOT EXISTS (SELECT 1 FROM spotlight_import_current c WHERE c.run_id = p.run_id)`, [id, tenantKey]);
       await db.query(`DELETE FROM spotlight_import_runs r WHERE r.id = $1::uuid
         AND NOT EXISTS (SELECT 1 FROM spotlight_import_current c WHERE c.run_id = r.id)`, [id]);
     }
