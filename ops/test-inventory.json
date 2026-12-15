@@ -88,6 +88,7 @@
     "tests/finding-risk-compute.test.mjs",
     "tests/fix-ticket-status.test.mjs",
     "tests/gate3-disposable.test.mjs",
+    "tests/github-evidence.test.mjs",
     "tests/greenbone-capacity.test.mjs",
     "tests/greenbone-terminal-proof.test.mjs",
     "tests/group-auto-create.test.mjs",

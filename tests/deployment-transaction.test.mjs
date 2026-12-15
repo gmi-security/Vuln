@@ -7,14 +7,14 @@ import { runDeploymentTransaction } from "../ops/transaction.mjs";
 import { inspectJournal } from "../ops/journal.mjs";
 
 const sha = "a".repeat(40);
-const adapters = () => ({ verifyEvidence: async () => ({ trusted: true }),
+const adapters = () => ({ verifyEvidence: async ({ sourceSha }) => ({ trusted: true, sourceSha }),
   inspectCurrent: async () => ({ generation: "old-generation" }),
   checkResources: async () => ({ ok: true }), build: async () => {},
   verifyArtifact: async () => ({ ok: true }), reconcileSchedulers: async () => ({ exclusive: true }),
   freezeAdmission: async () => ({ frozen: true }),
   drain: async () => ({ writersExited: true, checkpointsDurable: true }),
-  activate: async () => {}, verifyActive: async () => ({ readReady: true, writeReady: true,
-    writerExclusive: true, releaseMatch: true, schedulerExclusive: true }) });
+  activate: async () => {}, verifyActive: async ({ operationId, sourceSha }) => ({ readReady: true, writeReady: true,
+    writerExclusive: true, releaseMatch: true, schedulerExclusive: true, operationId, sourceSha }) });
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "vuln-transaction-"));
   const journalRoot = join(root, "journals");
@@ -43,7 +43,9 @@ test("each failed operation leaves a locked journal requiring reconciliation", a
       assert.ok((await readdir(f.root)).includes("lock"), failed);
       const journals = await readdir(f.journalRoot);
       assert.equal(journals.length, 1);
-      assert.equal((await inspectJournal(join(f.journalRoot, journals[0]))).code, "RECOVERY_REQUIRED");
+      const journal = await inspectJournal(join(f.journalRoot, journals[0]));
+      assert.equal(journal.code, "RECOVERY_REQUIRED");
+      if (failed === "freezeAdmission") assert.equal(journal.phase, "DRAINING");
     } finally { await rm(f.root, { recursive: true, force: true }); }
   }
 });
@@ -73,6 +75,32 @@ test("resource and generation changes before activation retain the lock", async 
       else { let reads = 0; steps.inspectCurrent = async () => ({ generation: ++reads === 1 ? "old" : "new" }); }
       await assert.rejects(() => runDeploymentTransaction({ ...f, adapters: steps }),
         changed === "resources" ? /RESOURCES_UNAVAILABLE/ : /RUNTIME_GENERATION_CHANGED/);
+      assert.ok((await readdir(f.root)).includes("lock"));
+    } finally { await rm(f.root, { recursive: true, force: true }); }
+  }
+});
+
+test("expected old-generation exit is distinct from unexpected replacement", async () => {
+  const f = await fixture();
+  try {
+    const steps = adapters();
+    let reads = 0;
+    steps.inspectCurrent = async () => ++reads === 1 ? { generation: "old" } :
+      { generation: null, priorGenerationExited: true };
+    assert.equal((await runDeploymentTransaction({ ...f, adapters: steps })).ok, true);
+  } finally { await rm(f.root, { recursive: true, force: true }); }
+});
+
+test("evidence and active verification must match this source and operation", async () => {
+  for (const mismatch of ["evidence", "active"]) {
+    const f = await fixture();
+    try {
+      const steps = adapters();
+      if (mismatch === "evidence") steps.verifyEvidence = async () => ({ trusted: true, sourceSha: "b".repeat(40) });
+      else steps.verifyActive = async () => ({ readReady: true, writeReady: true, writerExclusive: true,
+        releaseMatch: true, schedulerExclusive: true, operationId: "wrong", sourceSha: sha });
+      await assert.rejects(() => runDeploymentTransaction({ ...f, adapters: steps }),
+        mismatch === "evidence" ? /CI_SOURCE_MISMATCH/ : /ACTIVATION_IDENTITY_MISMATCH/);
       assert.ok((await readdir(f.root)).includes("lock"));
     } finally { await rm(f.root, { recursive: true, force: true }); }
   }

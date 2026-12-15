@@ -16,7 +16,9 @@ export async function runDeploymentTransaction({ lockPath, journalRoot, sourceSh
   const journalPath = join(journalRoot, lock.operationId);
   await beginJournal(journalPath, { operationId: lock.operationId, sourceSha }, { anchor, ownerUid });
   const context = Object.freeze({ operationId: lock.operationId, sourceSha });
-  requireProof(await adapters.verifyEvidence(context), "trusted", "CI_EVIDENCE_UNVERIFIED");
+  const evidence = await adapters.verifyEvidence(context);
+  requireProof(evidence, "trusted", "CI_EVIDENCE_UNVERIFIED");
+  if (evidence.sourceSha !== sourceSha) throw new Error("CI_SOURCE_MISMATCH");
   const before = await adapters.inspectCurrent(context);
   if (!before?.generation || typeof before.generation !== "string") throw new Error("RUNTIME_GENERATION_UNVERIFIED");
   await lock.assertOwner();
@@ -25,16 +27,18 @@ export async function runDeploymentTransaction({ lockPath, journalRoot, sourceSh
   requireProof(await adapters.verifyArtifact(context), "ok", "ARTIFACT_UNVERIFIED");
   await appendJournal(journalPath, lock.operationId, "BUILT");
   requireProof(await adapters.reconcileSchedulers(context), "exclusive", "SCHEDULER_OWNERSHIP_UNVERIFIED");
-  requireProof(await adapters.freezeAdmission(context), "frozen", "ADMISSION_NOT_FROZEN");
   await lock.assertOwner();
   await appendJournal(journalPath, lock.operationId, "DRAINING");
+  requireProof(await adapters.freezeAdmission(context), "frozen", "ADMISSION_NOT_FROZEN");
   const drained = await adapters.drain(context);
   requireProof(drained, "writersExited", "WRITER_DRAIN_UNVERIFIED");
   requireProof(drained, "checkpointsDurable", "CHECKPOINTS_UNVERIFIED");
   await appendJournal(journalPath, lock.operationId, "DRAINED");
   requireProof(await adapters.checkResources({ ...context, phase: "activation" }), "ok", "RESOURCES_UNAVAILABLE");
   const current = await adapters.inspectCurrent(context);
-  if (current?.generation !== before.generation) throw new Error("RUNTIME_GENERATION_CHANGED");
+  if (current?.generation !== before.generation &&
+      !(current?.generation === null && current?.priorGenerationExited === true))
+    throw new Error("RUNTIME_GENERATION_CHANGED");
   await lock.assertOwner();
   await appendJournal(journalPath, lock.operationId, "ACTIVATING");
   await adapters.activate(context);
@@ -42,6 +46,8 @@ export async function runDeploymentTransaction({ lockPath, journalRoot, sourceSh
   const active = await adapters.verifyActive(context);
   for (const key of ["readReady", "writeReady", "writerExclusive", "releaseMatch", "schedulerExclusive"])
     requireProof(active, key, "ACTIVATION_UNVERIFIED");
+  if (active.operationId !== lock.operationId || active.sourceSha !== sourceSha)
+    throw new Error("ACTIVATION_IDENTITY_MISMATCH");
   await lock.assertOwner();
   await appendJournal(journalPath, lock.operationId, "ACTIVE");
   await lock.release();

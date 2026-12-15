@@ -31,6 +31,7 @@ jobs:
             tests/deployment-lock.test.mjs \
             tests/deployment-transaction.test.mjs \
             tests/host-inspection.test.mjs \
+            tests/github-evidence.test.mjs \
             tests/pm2-inspection.test.mjs \
             tests/resources.test.mjs \
             tests/validation-evidence.test.mjs > controller.tap
