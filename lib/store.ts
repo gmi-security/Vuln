@@ -1612,7 +1612,7 @@ async function evaluateAlertsAfterSync(results: SyncAllEntry[]): Promise<void> {
   const since = s.meta.lastAlertCheckAt;
   const nowIso = new Date().toISOString();
   s.meta.lastAlertCheckAt = nowIso;
-  markDirty();
+  markDirty({});
   if (!s.settings.schedule.alertsEnabled) return;
 
   const failures = results
