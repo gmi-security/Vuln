@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { deflateRawSync } from "node:zlib";
 import { fetchAuthenticatedArtifact, fetchAuthenticatedRun, fetchAuthenticatedSource } from "../ops/github-evidence.mjs";
+import { verifyReportArchive } from "../ops/report-archive.mjs";
+import { verifyCiEvidence } from "../ops/verify-ci-evidence.mjs";
 
 const sha = "a".repeat(40);
 const input = { runId: 42, attempt: 2, commitSha: sha, workflow: "release", workflowId: 123,
@@ -82,15 +86,16 @@ test("source reader binds tree and lockfile bytes to exact commit", async () => 
 });
 
 test("artifact metadata binds one unexpired archive digest to the exact run and source", async () => {
-  const artifact = { id: 9, name: "validation-evidence", expired: false, size_in_bytes: 123,
+  const artifact = { id: 9, name: "validation-evidence-42-2", expired: false, size_in_bytes: 123,
     digest: `sha256:${"c".repeat(64)}`, workflow_run: { id: 42, head_sha: sha, head_branch: "main" } };
-  const input = { runId: 42, commitSha: sha, artifactName: artifact.name, token: "synthetic-token" };
+  const input = { runId: 42, attempt: 2, commitSha: sha, token: "synthetic-token" };
   const fetchImpl = async () => Response.json({ total_count: 1, artifacts: [artifact] });
   assert.deepEqual(await fetchAuthenticatedArtifact({ ...input, fetchImpl }),
     { ok: true, code: "GITHUB_ARTIFACT_METADATA_VERIFIED", artifactId: 9,
       archiveSha256: "c".repeat(64), archiveSize: 123 });
   for (const [changed, code] of [
     [{ ...artifact, expired: true }, "GITHUB_ARTIFACT_MISMATCH"],
+    [{ ...artifact, name: "validation-evidence-42-1" }, "GITHUB_ARTIFACT_MISMATCH"],
     [{ ...artifact, digest: "sha256:bad" }, "GITHUB_ARTIFACT_MISMATCH"],
     [{ ...artifact, workflow_run: { ...artifact.workflow_run, head_sha: "b".repeat(40) } }, "GITHUB_ARTIFACT_MISMATCH"]]) {
     const changedFetch = async () => Response.json({ total_count: 1, artifacts: [changed] });
@@ -102,4 +107,91 @@ test("artifact metadata binds one unexpired archive digest to the exact run and 
   const incompleteFetch = async () => Response.json({ total_count: 2, artifacts: [artifact] });
   assert.equal((await fetchAuthenticatedArtifact({ ...input, fetchImpl: incompleteFetch })).code,
     "GITHUB_ARTIFACTS_INCOMPLETE");
+});
+
+function archiveFixture(report, method = 8) {
+  const name = Buffer.from("validation-report.json");
+  const plain = Buffer.from(JSON.stringify(report));
+  const content = method === 8 ? deflateRawSync(plain) : plain;
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50);
+  local.writeUInt16LE(method, 8);
+  local.writeUInt32LE(content.length, 18);
+  local.writeUInt32LE(plain.length, 22);
+  local.writeUInt16LE(name.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50);
+  central.writeUInt16LE(method, 10);
+  central.writeUInt32LE(content.length, 20);
+  central.writeUInt32LE(plain.length, 24);
+  central.writeUInt16LE(name.length, 28);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(central.length + name.length, 12);
+  end.writeUInt32LE(local.length + name.length + content.length, 16);
+  return Buffer.concat([local, name, content, central, name, end]);
+}
+
+test("report archive verifies trusted ZIP digest, one bounded JSON member and deflate", () => {
+  const report = { version: 1, ok: true };
+  for (const method of [0, 8]) {
+    const archive = archiveFixture(report, method);
+    const digest = createHash("sha256").update(archive).digest("hex");
+    assert.deepEqual(verifyReportArchive(archive, digest),
+      { ok: true, code: "REPORT_ARCHIVE_VERIFIED", report });
+    assert.equal(verifyReportArchive(archive, "a".repeat(64)).code, "REPORT_ARCHIVE_DIGEST_MISMATCH");
+    const changed = Buffer.from(archive);
+    changed.writeUInt16LE(2, changed.length - 14);
+    assert.equal(verifyReportArchive(changed, createHash("sha256").update(changed).digest("hex")).code,
+      "REPORT_ARCHIVE_INVALID");
+  }
+  const oversized = archiveFixture({ payload: "x".repeat(1_048_576) });
+  assert.equal(verifyReportArchive(oversized, createHash("sha256").update(oversized).digest("hex")).code,
+    "REPORT_ARCHIVE_INVALID");
+  const renamed = archiveFixture({ ok: true });
+  renamed.write("../", 30);
+  assert.equal(verifyReportArchive(renamed, createHash("sha256").update(renamed).digest("hex")).code,
+    "REPORT_ARCHIVE_INVALID");
+});
+
+test("complete verifier binds authenticated metadata, archive bytes, mandatory gates and sealed release", async () => {
+  const lockBytes = Buffer.from("synthetic lockfile");
+  const treeSha = "b".repeat(40);
+  const releaseArtifactSha256 = "d".repeat(64);
+  const contractBytes = readFileSync(new URL("../ops/validation-contract.json", import.meta.url));
+  const contract = JSON.parse(contractBytes);
+  const now = Date.parse("2026-12-15T12:00:00Z");
+  const report = { version: 1, contractSha256: createHash("sha256").update(contractBytes).digest("hex"),
+    repository: "gmi-security/Vuln", commitSha: sha, treeSha,
+    lockfileSha256: createHash("sha256").update(lockBytes).digest("hex"), workflow: "release",
+    job: "validate", runId: 42, attempt: 2, releaseArtifactSha256, profile: "ci", platform: "linux",
+    completedAt: "2026-12-15T11:00:00Z", ok: true,
+    stages: contract.stages.map(stage => ({ id: stage.id, status: "PASS", skipped: 0,
+      testCount: stage.requiresTests ? 1 : 0 })),
+    gates: Object.fromEntries(contract.gates.map(gate => [gate, "PASS"])) };
+  const lockfile = { type: "file", path: "package-lock.json", encoding: "base64", size: lockBytes.length,
+    sha: createHash("sha1").update(`blob ${lockBytes.length}\0`).update(lockBytes).digest("hex"),
+    content: lockBytes.toString("base64") };
+  let archive = archiveFixture(report);
+  let artifact = { id: 9, name: "validation-evidence-42-2", expired: false,
+    size_in_bytes: archive.length, digest: `sha256:${createHash("sha256").update(archive).digest("hex")}`,
+    workflow_run: { id: 42, head_sha: sha, head_branch: "main" } };
+  const fetchImpl = async url => Response.json(url.includes("/jobs?") ? jobs :
+    url.includes("/workflows/") ? definition : url.includes("/git/commits/") ?
+      { sha, tree: { sha: treeSha } } : url.includes("/contents/") ? lockfile :
+        url.includes("/artifacts?") ? { total_count: 1, artifacts: [artifact] } : run);
+  const options = { ...input, archive, releaseArtifactSha256, fetchImpl, now };
+  assert.equal((await verifyCiEvidence(options)).code, "CI_EVIDENCE_VERIFIED");
+  assert.equal((await verifyCiEvidence({ ...options, releaseArtifactSha256: "e".repeat(64) })).code,
+    "EVIDENCE_IDENTITY_MISMATCH");
+  const changed = Buffer.from(archive);
+  changed[40] ^= 1;
+  assert.equal((await verifyCiEvidence({ ...options, archive: changed })).code,
+    "REPORT_ARCHIVE_DIGEST_MISMATCH");
+  report.gates[contract.gates[0]] = "SKIP";
+  archive = archiveFixture(report);
+  artifact = { ...artifact, digest: `sha256:${createHash("sha256").update(archive).digest("hex")}` };
+  assert.equal((await verifyCiEvidence({ ...options, archive })).code, "MANDATORY_GATE_FAILED");
 });

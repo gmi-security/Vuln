@@ -45,11 +45,12 @@ export async function fetchAuthenticatedSource({ commitSha, token, fetchImpl = f
   } catch { return invalid("GITHUB_UNAVAILABLE"); }
 }
 
-export async function fetchAuthenticatedArtifact({ runId, commitSha, artifactName, token,
+export async function fetchAuthenticatedArtifact({ runId, attempt, commitSha, token,
   fetchImpl = fetch } = {}) {
-  if (!Number.isSafeInteger(runId) || runId < 1 || !/^[a-f0-9]{40}$/.test(commitSha ?? "") ||
-      !/^[A-Za-z0-9_.-]{1,100}$/.test(artifactName ?? "") || typeof token !== "string" ||
+  if (!Number.isSafeInteger(runId) || runId < 1 || !Number.isSafeInteger(attempt) || attempt < 1 ||
+      !/^[a-f0-9]{40}$/.test(commitSha ?? "") || typeof token !== "string" ||
       !token || /[\r\n]/.test(token)) return invalid("GITHUB_REQUEST_INVALID");
+  const artifactName = `validation-evidence-${runId}-${attempt}`;
   const base = "https://api.github.com/repos/gmi-security/Vuln";
   try {
     const list = await getJson(`${base}/actions/runs/${runId}/artifacts?per_page=100`, token, fetchImpl);
