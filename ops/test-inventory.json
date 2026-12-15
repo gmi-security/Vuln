@@ -103,6 +103,7 @@
     "tests/manual-ticket-scheduling.test.mjs",
     "tests/navigation-capabilities.test.mjs",
     "tests/nessus-definition-targets.test.mjs",
+    "tests/node-test-report.test.mjs",
     "tests/nessus-historical-shape-probe.test.mjs",
     "tests/nessus-run-proof.test.mjs",
     "tests/nessus-source-evidence.test.mjs",
