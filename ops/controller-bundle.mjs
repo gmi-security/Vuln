@@ -36,7 +36,8 @@ async function loadBundle(root) {
       const before = await handle.stat();
       bytes = await handle.readFile();
       const after = await handle.stat();
-      if (before.dev !== info.dev || before.ino !== info.ino || after.dev !== before.dev ||
+      if (before.dev !== info.dev || before.ino !== info.ino || before.nlink !== 1 ||
+          after.nlink !== 1 || after.dev !== before.dev ||
           after.ino !== before.ino || after.size !== before.size || after.mtimeMs !== before.mtimeMs ||
           bytes.length !== info.size) throw new Error("BUNDLE_SOURCE_UNSAFE");
     } finally { await handle.close(); }
