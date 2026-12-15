@@ -54,7 +54,8 @@ export async function observeResources({ procRoot = "/proc", cgroupRoot = "/sys/
   const hostTotal = kib(meminfo, "MemTotal"), hostAvailable = kib(meminfo, "MemAvailable");
   const swapTotal = kib(meminfo, "SwapTotal"), swapFree = kib(meminfo, "SwapFree");
   let effectiveCpu = Math.min(hostCpuCount, affinityCpuCount);
-  let effectiveTotal = hostTotal, effectiveAvailable = hostAvailable, swapAvailable = swapFree;
+  let effectiveTotal = hostTotal, effectiveAvailable = hostAvailable;
+  let swapEffectiveTotal = swapTotal, swapAvailable = swapFree;
   const parts = rel ? rel.split(/[\\/]/).filter(Boolean) : [];
   for (let index = 0; index <= parts.length; index++) {
     const ancestor = join(cgroupRoot, ...parts.slice(0, index));
@@ -79,7 +80,10 @@ export async function observeResources({ procRoot = "/proc", cgroupRoot = "/sys/
     const maxSwap = swapMax === null ? null : bytesMiB(swapMax);
     const usedSwap = swapCurrent === null ? null : bytesMiB(swapCurrent, true);
     if (maxSwap !== null && usedSwap === null) refuse();
-    if (maxSwap !== null) swapAvailable = Math.min(swapAvailable, Math.max(0, maxSwap - usedSwap));
+    if (maxSwap !== null) {
+      swapEffectiveTotal = Math.min(swapEffectiveTotal, maxSwap);
+      swapAvailable = Math.min(swapAvailable, Math.max(0, maxSwap - usedSwap));
+    }
   }
   if (!integer(effectiveCpu) || effectiveCpu < 1) refuse();
   const scale = BigInt(fs.bsize) * BigInt(fs.blocks), free = BigInt(fs.bsize) * BigInt(fs.bavail);
@@ -108,7 +112,8 @@ export async function observeResources({ procRoot = "/proc", cgroupRoot = "/sys/
   const runtimeRss = [...members].reduce((sum, pid) => sum + processes.get(pid).rss, 0);
   return { bootId, architecture, cpu: { host: hostCpuCount, effective: effectiveCpu },
     memoryMiB: { hostTotal, hostAvailable, effectiveTotal, effectiveAvailable },
-    swapMiB: { hostTotal: swapTotal, effectiveAvailable: swapAvailable }, storageMiB,
+    swapMiB: { hostTotal: swapTotal, hostAvailable: swapFree,
+      effectiveTotal: swapEffectiveTotal, effectiveAvailable: swapAvailable }, storageMiB,
     runtime: { processCount: members.size, rssMiB: runtimeRss } };
 }
 
@@ -136,7 +141,8 @@ export function assessResources(snapshot, policy, { artifactArchitecture } = {})
   if (snapshot.storageMiB.available < requiredDiskMiB) return fail("INSUFFICIENT_STORAGE");
   const heaps = Object.values(policy.nodeHeapMiB).reduce((sum, value) => sum + value, 0);
   if (policy.nodeHeapMiB.build > policy.buildMemoryMiB ||
-      heaps + policy.memoryReserveMiB > snapshot.memoryMiB.effectiveTotal) return fail("NODE_HEAP_EXCEEDS_CAPACITY");
+      heaps + policy.memoryReserveMiB > snapshot.memoryMiB.effectiveTotal ||
+      heaps + policy.memoryReserveMiB > snapshot.memoryMiB.effectiveAvailable) return fail("NODE_HEAP_EXCEEDS_CAPACITY");
   const memoryWorkers = Math.floor((snapshot.memoryMiB.effectiveAvailable - memoryBaseMiB) / policy.buildMemoryMiB);
   const buildConcurrency = Math.min(policy.maxBuildWorkers, snapshot.cpu.effective - policy.runtimeCpuReserve, memoryWorkers);
   return { ok: true, code: "RESOURCES_READY",
@@ -150,6 +156,7 @@ export function compareCapacity(previous, current) {
   if (previous.architecture !== current.architecture) changed.push("CPU_ARCHITECTURE_CHANGED");
   if (previous.cpu?.host !== current.cpu?.host || previous.cpu?.effective !== current.cpu?.effective) changed.push("CPU_CAPACITY_CHANGED");
   if (previous.memoryMiB?.effectiveTotal !== current.memoryMiB?.effectiveTotal) changed.push("MEMORY_CAPACITY_CHANGED");
+  if (previous.swapMiB?.effectiveTotal !== current.swapMiB?.effectiveTotal) changed.push("SWAP_CAPACITY_CHANGED");
   if (previous.storageMiB?.total !== current.storageMiB?.total) changed.push("STORAGE_CAPACITY_CHANGED");
   return changed;
 }

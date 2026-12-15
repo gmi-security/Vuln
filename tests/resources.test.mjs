@@ -37,6 +37,7 @@ test("resource observation respects cgroup limits and sums the full runtime proc
     assert.deepEqual(snapshot.cpu, { host: 8, effective: 4 });
     assert.equal(snapshot.bootId, "11111111-1111-4111-8111-111111111111");
     assert.deepEqual(snapshot.memoryMiB, { hostTotal: 32768, hostAvailable: 16384, effectiveTotal: 8192, effectiveAvailable: 6144 });
+    assert.deepEqual(snapshot.swapMiB, { hostTotal: 0, hostAvailable: 0, effectiveTotal: 0, effectiveAvailable: 0 });
     assert.deepEqual(snapshot.runtime, { processCount: 3, rssMiB: 600 });
     assert.deepEqual(snapshot.storageMiB, { total: 100000, available: 20000 });
     assert.deepEqual(assessResources(snapshot, policy, { artifactArchitecture: "x64" }),
@@ -64,6 +65,8 @@ test("upsizing, downsizing, insufficient headroom and architecture drift are exp
   assert.deepEqual(compareCapacity(baseline, { ...baseline, cpu: { host: 16, effective: 16 } }), ["CPU_CAPACITY_CHANGED"]);
   assert.deepEqual(compareCapacity({ ...baseline, bootId: "old" }, { ...baseline, bootId: "new" }), ["HOST_REBOOTED"]);
   assert.deepEqual(compareCapacity(baseline, { ...baseline, memoryMiB: { ...baseline.memoryMiB, effectiveTotal: 8192 } }), ["MEMORY_CAPACITY_CHANGED"]);
+  assert.deepEqual(compareCapacity({ ...baseline, swapMiB: { effectiveTotal: 0 } },
+    { ...baseline, swapMiB: { effectiveTotal: 8192 } }), ["SWAP_CAPACITY_CHANGED"]);
   assert.equal(assessResources({ ...baseline, memoryMiB: { ...baseline.memoryMiB, effectiveAvailable: 1024 } }, policy,
     { artifactArchitecture: "x64" }).code, "INSUFFICIENT_MEMORY");
   assert.equal(assessResources({ ...baseline, storageMiB: { ...baseline.storageMiB, available: 5000 } }, policy,
@@ -85,6 +88,8 @@ test("invalid thresholds and impossible Node heap budgets fail closed", () => {
     { artifactArchitecture: "x64" }).code, "RESOURCE_POLICY_INVALID");
   assert.equal(assessResources(snapshot, { ...policy, nodeHeapMiB: { ...policy.nodeHeapMiB, worker: 8000 } },
     { artifactArchitecture: "x64" }).code, "NODE_HEAP_EXCEEDS_CAPACITY");
+  assert.equal(assessResources({ ...snapshot, memoryMiB: { effectiveTotal: 32768, effectiveAvailable: 4096 } },
+    policy, { artifactArchitecture: "x64" }).code, "NODE_HEAP_EXCEEDS_CAPACITY");
   assert.equal(assessResources(snapshot, { ...policy, nodeHeapMiB: { ...policy.nodeHeapMiB, build: 3000 } },
     { artifactArchitecture: "x64" }).code, "NODE_HEAP_EXCEEDS_CAPACITY");
   assert.equal(assessResources(snapshot, policy).code, "ARTIFACT_ARCHITECTURE_UNVERIFIED");
