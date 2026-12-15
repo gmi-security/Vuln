@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isIP } from "node:net";
 
 const invalid = code => ({ ok: false, code });
 
@@ -67,6 +68,37 @@ export async function fetchAuthenticatedArtifact({ runId, attempt, commitSha, to
         artifact.workflow_run.head_branch !== "main") return invalid("GITHUB_ARTIFACT_MISMATCH");
     return { ok: true, code: "GITHUB_ARTIFACT_METADATA_VERIFIED", artifactId: artifact.id,
       archiveSha256: artifact.digest.slice(7), archiveSize: artifact.size_in_bytes };
+  } catch { return invalid("GITHUB_UNAVAILABLE"); }
+}
+
+export async function downloadAuthenticatedArchive({ artifactId, token, allowedHosts, fetchImpl = fetch } = {}) {
+  if (!Number.isSafeInteger(artifactId) || artifactId < 1 || typeof token !== "string" || !token ||
+      /[\r\n]/.test(token) || !Array.isArray(allowedHosts) || allowedHosts.length < 1 ||
+      allowedHosts.some(host => typeof host !== "string" || !/^[a-z0-9.-]+$/.test(host) ||
+        isIP(host) || host === "localhost" || host.endsWith(".localhost")))
+    return invalid("GITHUB_REQUEST_INVALID");
+  try {
+    const response = await fetchImpl(`https://api.github.com/repos/gmi-security/Vuln/actions/artifacts/${artifactId}/zip`,
+      { redirect: "manual", signal: AbortSignal.timeout(5000), headers: {
+        authorization: `Bearer ${token}`, accept: "application/vnd.github+json",
+        "x-github-api-version": "2022-11-28" } });
+    if (![302, 307].includes(response.status)) return invalid("GITHUB_ARCHIVE_REDIRECT_INVALID");
+    const target = new URL(response.headers.get("location") ?? "");
+    if (target.protocol !== "https:" || !allowedHosts.includes(target.hostname) ||
+        target.username || target.password || target.hash) return invalid("GITHUB_ARCHIVE_REDIRECT_INVALID");
+    const downloaded = await fetchImpl(target, { redirect: "error", signal: AbortSignal.timeout(10_000) });
+    if (downloaded.status !== 200 || !downloaded.body) return invalid("GITHUB_ARCHIVE_UNAVAILABLE");
+    const reader = downloaded.body.getReader();
+    const chunks = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > 8_388_608) { await reader.cancel(); return invalid("GITHUB_ARCHIVE_TOO_LARGE"); }
+      chunks.push(value);
+    }
+    return { ok: true, code: "GITHUB_ARCHIVE_DOWNLOADED", archive: Buffer.concat(chunks) };
   } catch { return invalid("GITHUB_UNAVAILABLE"); }
 }
 

@@ -1,10 +1,12 @@
 import { assessEvidenceReport } from "../scripts/testing/evidence.mjs";
-import { fetchAuthenticatedArtifact, fetchAuthenticatedRun, fetchAuthenticatedSource } from "./github-evidence.mjs";
+import { downloadAuthenticatedArchive, fetchAuthenticatedArtifact, fetchAuthenticatedRun,
+  fetchAuthenticatedSource } from "./github-evidence.mjs";
 import { verifyReportArchive } from "./report-archive.mjs";
 
 // The caller supplies independently downloaded archive bytes and the sealed local release digest.
 export async function verifyCiEvidence({ runId, attempt, commitSha, workflow, workflowId, workflowPath,
-  job, token, archive, releaseArtifactSha256, fetchImpl = fetch, now = Date.now() } = {}) {
+  job, token, archive, allowedArchiveHosts, releaseArtifactSha256, fetchImpl = fetch,
+  now = Date.now() } = {}) {
   const run = await fetchAuthenticatedRun({ runId, attempt, commitSha, workflow, workflowId,
     workflowPath, job, token, fetchImpl });
   if (!run.ok) return run;
@@ -12,7 +14,14 @@ export async function verifyCiEvidence({ runId, attempt, commitSha, workflow, wo
   if (!source.ok) return source;
   const artifact = await fetchAuthenticatedArtifact({ runId, attempt, commitSha, token, fetchImpl });
   if (!artifact.ok) return artifact;
-  const extracted = verifyReportArchive(archive, artifact.archiveSha256);
+  let archiveBytes = archive;
+  if (archiveBytes === undefined) {
+    const downloaded = await downloadAuthenticatedArchive({ artifactId: artifact.artifactId, token,
+      allowedHosts: allowedArchiveHosts, fetchImpl });
+    if (!downloaded.ok) return downloaded;
+    archiveBytes = downloaded.archive;
+  }
+  const extracted = verifyReportArchive(archiveBytes, artifact.archiveSha256);
   if (!extracted.ok) return extracted;
   const expected = { repository: run.repository, commitSha, treeSha: source.treeSha,
     lockfileSha256: source.lockfileSha256, workflow, job, runId, attempt, releaseArtifactSha256 };

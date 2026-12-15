@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { deflateRawSync } from "node:zlib";
-import { fetchAuthenticatedArtifact, fetchAuthenticatedRun, fetchAuthenticatedSource } from "../ops/github-evidence.mjs";
+import { downloadAuthenticatedArchive, fetchAuthenticatedArtifact, fetchAuthenticatedRun,
+  fetchAuthenticatedSource } from "../ops/github-evidence.mjs";
 import { verifyReportArchive } from "../ops/report-archive.mjs";
 import { verifyCiEvidence } from "../ops/verify-ci-evidence.mjs";
 
@@ -109,6 +110,30 @@ test("artifact metadata binds one unexpired archive digest to the exact run and 
     "GITHUB_ARTIFACTS_INCOMPLETE");
 });
 
+test("archive downloader follows one reviewed HTTPS redirect without forwarding the token", async () => {
+  const bytes = Buffer.from("archive bytes");
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url: String(url), options });
+    return calls.length === 1 ? new Response(null, { status: 302,
+      headers: { location: "https://artifact.example.test/download?signature=synthetic" } }) :
+      new Response(bytes);
+  };
+  const options = { artifactId: 9, token: "synthetic-token", allowedHosts: ["artifact.example.test"], fetchImpl };
+  const result = await downloadAuthenticatedArchive(options);
+  assert.equal(result.code, "GITHUB_ARCHIVE_DOWNLOADED");
+  assert.deepEqual(result.archive, bytes);
+  assert.equal(calls[0].options.headers.authorization, "Bearer synthetic-token");
+  assert.equal(calls[1].options.headers, undefined);
+  const redirectOnly = async () => new Response(null, { status: 302,
+    headers: { location: "https://artifact.example.test/download" } });
+  assert.equal((await downloadAuthenticatedArchive({ ...options, allowedHosts: ["other.example.test"],
+    fetchImpl: redirectOnly })).code,
+    "GITHUB_ARCHIVE_REDIRECT_INVALID");
+  assert.equal((await downloadAuthenticatedArchive({ ...options, allowedHosts: ["127.0.0.1"] })).code,
+    "GITHUB_REQUEST_INVALID");
+});
+
 function archiveFixture(report, method = 8) {
   const name = Buffer.from("validation-report.json");
   const plain = Buffer.from(JSON.stringify(report));
@@ -184,6 +209,13 @@ test("complete verifier binds authenticated metadata, archive bytes, mandatory g
         url.includes("/artifacts?") ? { total_count: 1, artifacts: [artifact] } : run);
   const options = { ...input, archive, releaseArtifactSha256, fetchImpl, now };
   assert.equal((await verifyCiEvidence(options)).code, "CI_EVIDENCE_VERIFIED");
+  const downloadFetch = async (url, fetchOptions) => String(url).endsWith("/artifacts/9/zip") ?
+    new Response(null, { status: 302, headers: { location: "https://artifact.example.test/download" } }) :
+    String(url).startsWith("https://artifact.example.test/") ? new Response(archive) :
+      fetchImpl(url, fetchOptions);
+  assert.equal((await verifyCiEvidence({ ...options, archive: undefined,
+    allowedArchiveHosts: ["artifact.example.test"], fetchImpl: downloadFetch })).code,
+    "CI_EVIDENCE_VERIFIED");
   assert.equal((await verifyCiEvidence({ ...options, releaseArtifactSha256: "e".repeat(64) })).code,
     "EVIDENCE_IDENTITY_MISMATCH");
   const changed = Buffer.from(archive);
