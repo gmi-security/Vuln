@@ -10,6 +10,14 @@ import { installOperatorCommand, publishControllerBundle } from "../ops/installe
 
 const repository = fileURLToPath(new URL("../", import.meta.url));
 
+test("installer entrypoint refuses a development checkout before publication", () => {
+  const result = spawnSync(process.execPath,
+    [join(repository, "ops/install-controller.mjs"), repository, "a".repeat(64)],
+    { encoding: "utf8", timeout: 5000 });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /^(ROOT_REQUIRED|INSTALLER_UNPROTECTED)\r?\n$/);
+});
+
 async function copyBundle(source, digest) {
   for (const { path, bytes } of await readControllerBundle(repository, digest)) {
     const target = join(source, path);
