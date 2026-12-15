@@ -2527,6 +2527,34 @@ function toPublicFolder(s: StoreShape, f: InternalFolder): Folder {
   };
 }
 
+function addCompanyCve(ids: Set<string>, value: string) {
+  const cve = value?.trim().toUpperCase();
+  if (cve && /^CVE-\d{4}-\d{4,}$/.test(cve)) ids.add(cve);
+}
+
+// Keep identifiers server-side so the Companies cards can union them with a completed Spotlight summary.
+export function companyPlatformCves() {
+  const s = store();
+  return memoRead(s, "company-open-cves", () => {
+    const groups = new Map<string, { other: Set<string>; crowdstrike: Set<string>; mixed: boolean }>();
+    for (const f of s.findings.values()) {
+      if (!isOpen(f) || !isRemediationFinding(f)) continue;
+      let group = groups.get(f.companyId);
+      if (!group) {
+        group = { other: new Set(), crowdstrike: new Set(), mixed: false };
+        groups.set(f.companyId, group);
+      }
+      const cs = f.connector === "crowdstrike";
+      if ((cs && (f.defender?.active || f.seenBy?.some(source => source !== "crowdstrike"))) ||
+          (!cs && f.seenBy?.includes("crowdstrike"))) group.mixed = true;
+      const ids = cs ? group.crowdstrike : group.other;
+      addCompanyCve(ids, f.cve);
+      if (f.cves) for (const id of f.cves) addCompanyCve(ids, id);
+    }
+    return groups;
+  });
+}
+
 export function listCompanies(): Company[] {
   const s = store();
   tick(s);
