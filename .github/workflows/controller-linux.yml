@@ -1,0 +1,40 @@
+name: Controller Linux tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  controller-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Run controller tests with no skips
+        run: |
+          node --test --test-reporter=tap \
+            tests/artifact-integrity.test.mjs \
+            tests/controller-bundle.test.mjs \
+            tests/controller-commands.test.mjs \
+            tests/controller-readiness.test.mjs \
+            tests/deployment-journal.test.mjs \
+            tests/deployment-lock.test.mjs \
+            tests/deployment-transaction.test.mjs \
+            tests/host-inspection.test.mjs \
+            tests/github-evidence.test.mjs \
+            tests/pm2-inspection.test.mjs \
+            tests/resources.test.mjs \
+            tests/release-publication.test.mjs \
+            tests/validation-evidence.test.mjs > controller.tap
+          node scripts/testing/verify-node-test-report.mjs controller.tap 30

@@ -16,19 +16,19 @@ async function mount(read, intervalMs) {
       if (error.code === "ENOENT") return "export {}";
       throw error;
     });
-    const module = new SourceTextModule(ts.transpileModule(source, { compilerOptions: {
+    const loadedVmModule = new SourceTextModule(ts.transpileModule(source, { compilerOptions: {
       target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext,
     } }).outputText);
-    await module.link(name => {
+    await loadedVmModule.link(name => {
       if (name === "react") return react;
       if (name === "./browser-polling") return load("../lib/browser-polling.ts");
       throw new Error(`Unexpected dependency ${name}`);
     });
-    await module.evaluate(); return module;
+    await loadedVmModule.evaluate(); return loadedVmModule;
   }
-  const module = await load("../lib/useBrowserPolling.ts");
-  assert.equal(typeof module.namespace.useBrowserPolling, "function");
-  const refresh = module.namespace.useBrowserPolling(read, intervalMs);
+  const loadedVmModule = await load("../lib/useBrowserPolling.ts");
+  assert.equal(typeof loadedVmModule.namespace.useBrowserPolling, "function");
+  const refresh = loadedVmModule.namespace.useBrowserPolling(read, intervalMs);
   const cleanups = effects.map(effect => effect());
   return { refresh, unmount: () => cleanups.forEach(cleanup => cleanup?.()) };
 }

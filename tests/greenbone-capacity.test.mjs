@@ -9,15 +9,15 @@ const source = await readFile("lib/greenbone-capacity.ts", "utf8");
 const js = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText;
-const module = new SourceTextModule(js);
-await module.link(async name => {
+const loadedVmModule = new SourceTextModule(js);
+await loadedVmModule.link(async name => {
   assert.equal(name, "./vulners");
   return new SyntheticModule(["vulnersBridgeConfig"], function () {
     this.setExport("vulnersBridgeConfig", () => null);
   });
 });
-await module.evaluate();
-const { validateGreenboneCapacitySnapshot, readVerifiedGreenboneCapacity } = module.namespace;
+await loadedVmModule.evaluate();
+const { validateGreenboneCapacitySnapshot, readVerifiedGreenboneCapacity } = loadedVmModule.namespace;
 const now = Date.parse("2026-11-03T21:00:00.000Z");
 const cfg = { baseUrl: "https://scanner.example.invalid", apiKey: "unit-test-key" };
 const originalFetch = globalThis.fetch;

@@ -9,15 +9,15 @@ async function load(path) {
     if (error.code === "ENOENT") return "export {}";
     throw error;
   });
-  const module = new SourceTextModule(ts.transpileModule(source, { compilerOptions: {
+  const loadedVmModule = new SourceTextModule(ts.transpileModule(source, { compilerOptions: {
     target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext,
   } }).outputText);
-  await module.link(name => {
+  await loadedVmModule.link(name => {
     assert.equal(name, "lucide-react");
     const names = ["Bug", "Building2", "CalendarClock", "ClipboardCheck", "Database", "Flame", "GitBranch", "LayoutDashboard", "PlugZap", "Radar", "ScanSearch", "Share2", "ShieldCheck", "SlidersHorizontal", "Timer"];
     return new SyntheticModule(names, function () { for (const key of names) this.setExport(key, key); });
   });
-  await module.evaluate(); return module.namespace;
+  await loadedVmModule.evaluate(); return loadedVmModule.namespace;
 }
 const { siteNavigation } = await load("../lib/navigation.ts");
 const capabilities = await load("../lib/navigation-capabilities.ts");

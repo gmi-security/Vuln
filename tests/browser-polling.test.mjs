@@ -8,12 +8,12 @@ const source = await readFile(new URL("../lib/browser-polling.ts", import.meta.u
   if (error.code === "ENOENT") return "export {}";
   throw error;
 });
-const module = new SourceTextModule(ts.transpileModule(source, { compilerOptions: {
+const loadedVmModule = new SourceTextModule(ts.transpileModule(source, { compilerOptions: {
   target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext,
 } }).outputText);
-await module.link(() => { throw new Error("Unexpected dependency"); });
-await module.evaluate();
-const { startPolling } = module.namespace;
+await loadedVmModule.link(() => { throw new Error("Unexpected dependency"); });
+await loadedVmModule.evaluate();
+const { startPolling } = loadedVmModule.namespace;
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 
 test("slow reads and manual refreshes share one request; the next interval starts after completion", async context => {

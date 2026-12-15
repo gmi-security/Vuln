@@ -4,8 +4,8 @@ import {readFileSync} from 'node:fs';
 import {SourceTextModule,SyntheticModule} from 'node:vm';
 import ts from 'typescript';
 const code=ts.transpileModule(readFileSync('lib/patch-progress-sources.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
-const module=new SourceTextModule(code);
-await module.link(async name=>{const v=name==='node:crypto'?await import(name):name==='./patch-progress'?{assessProgress(){}}:name==='./nessus-evidence-scope'?{nessusEvidenceScope(){}}:name==='./customer-scanner-routing-server'?{loadReviewedScannerRoutes(){}}:name==='./spotlight-summary-model'?{matchesSpotlightTenant:()=>true}:{storedSpotlightContext(){},storedSpotlightProof(){}};return new SyntheticModule(Object.keys(v),function(){for(const k of Object.keys(v))this.setExport(k,v[k]);});});await module.evaluate();const api=module.namespace;
+const loadedVmModule=new SourceTextModule(code);
+await loadedVmModule.link(async name=>{const v=name==='node:crypto'?await import(name):name==='./patch-progress'?{assessProgress(){}}:name==='./nessus-evidence-scope'?{nessusEvidenceScope(){}}:name==='./customer-scanner-routing-server'?{loadReviewedScannerRoutes(){}}:name==='./spotlight-summary-model'?{matchesSpotlightTenant:()=>true}:{storedSpotlightContext(){},storedSpotlightProof(){}};return new SyntheticModule(Object.keys(v),function(){for(const k of Object.keys(v))this.setExport(k,v[k]);});});await loadedVmModule.evaluate();const api=loadedVmModule.namespace;
 test('Defender requires published current generation and a device observation, not just an import time',()=>{
  const f={defender:{runId:'r'}},r={id:'r',published:true,finishedAt:'2026-10-25T00:00:00Z'};
  assert.equal(api.defenderProgressEvidence(f,r,{lastSeen:'2026-10-24T00:00:00Z'},false).covered,true);

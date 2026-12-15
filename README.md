@@ -1,79 +1,79 @@
-# Vuln
+# VULN
 
-GMI Vulnerability Console — start scans, manage scans, and quantify
-vulnerability risk across the estate. Built in the same look, feel, and stack
-as SONAR (Next.js App Router + Tailwind v4, Vibrocentric display font, black /
-GMI-red console aesthetic).
+**GMI's vulnerability management console.** VULN brings vulnerability findings, scanner activity, customer context and remediation workflows into one workspace.
 
-## Features
+**Deployment status:** verify on the host · **Current planning:** unified deployment and documentation modernization
 
-- **Dashboard** (`/dashboard`) — live posture at a glance: open findings,
-  criticals, active scans, exposure score, recent scan activity, open-by-severity
-  distribution, and top risk assets.
-- **Scans** (`/scans`) — launch a scan against any connector with a named
-  profile (Discovery, Standard, Credentialed, PCI External, Agent Telemetry
-  Sync) and a target list (hosts, IPs, or CIDR). Running scans show live
-  progress and can be **paused / resumed / stopped / re-run / deleted**. Scan
-  detail (`/scans/:id`) shows status, severity rollups, and per-scan findings.
-- **Findings** (`/findings`) — every vulnerability surfaced by scans,
-  deduplicated per CVE + asset. Filter by search, severity, status, connector,
-  or exploitable-only; open a finding to see description, remediation, CVSS,
-  EPSS, NVD link, and to set triage status and assignee.
-- **Quantify** (`/quantify`) — risk quantification: exposure score (severity ×
-  exploitability × EPSS), SLA posture (Critical 7d / High 30d / Medium 90d /
-  Low 180d), 14-day open-backlog trend, asset risk ranking, mean time to
-  remediate, and findings by source and workflow status.
-- **Connectors** (`/connectors`) — scanner integrations and their
-  configuration state.
+[Documentation](docs/index.md) · [Deployment plan](docs/unified-deployment-plan.md) · [Controller integration](docs/unified-controller-infrastructure-plan.md) · [Documentation plan](docs/documentation-overhaul-plan.md)
 
-## Connectors
+## Current capabilities
 
-| Connector | Kind | Status |
-|---|---|---|
-| **Nessus** (Tenable) | Network vulnerability scanner | **Real API implemented** (`lib/nessus.ts`) — set `NESSUS_URL`, `NESSUS_ACCESS_KEY`, `NESSUS_SECRET_KEY` (and `NESSUS_TLS_INSECURE=1` for self-signed certs) |
-| **Vulners** | Package audit & CVE/exploit intelligence | Demo mode until `VULNERS_API_KEY` is set |
-| **CrowdStrike Spotlight** | Endpoint vulnerability telemetry | Demo mode until `FALCON_CLIENT_ID`, `FALCON_CLIENT_SECRET`, `FALCON_CLOUD` are set |
-| **Qualys VMDR** | Cloud vulnerability management | Planned |
+The areas below exist in the repository. A page or integration in the codebase does not establish that it is enabled, configured or deployed in a particular environment.
 
-With Nessus credentials set (copy `.env.example` to `.env.local`), starting a
-Nessus scan creates and launches a real scan on the scanner via the REST API
-(`X-ApiKeys` auth), polls live status/progress, forwards pause/resume/stop to
-the scanner, and imports per-host findings (with plugin detail enrichment)
-when the scan completes.
+| Area | What the application supports |
+| --- | --- |
+| Vulnerability posture | Dashboard, findings, asset coverage, prioritization, risk quantification and SLA views. |
+| Customers and reporting | Company views, customer-scoped source routing and reporting workflows. |
+| Scanning | Scan management, scheduling, scanner telemetry and external-scan admission and reconciliation. |
+| Remediation | Prioritization and ticket workflows, including ConnectWise integration. |
+| Integrations | Connector and source-specific views, including CrowdStrike, Defender and Elastic vulnerability data. Availability depends on configuration and authorization. |
+| Application security | AppSec views and repository security scanning workflows. |
+| Access | GitHub OAuth with organization membership checks; protected routes and additional endpoint-specific authorization. |
 
-Without credentials every connector runs in **demo mode**: launched scans
-progress in real time and complete with realistic findings drawn from a
-curated CVE catalog, so the full workflow (start → monitor → triage →
-quantify) works end to end out of the box. `lib/connectors.ts` is the single
-integration point where the real vendor API calls plug in.
+Consult the source and the linked references below for permissions, customer scope, data freshness and feature flags. An unavailable integration does not establish that there are zero findings.
 
-## Deploying to DigitalOcean App Platform
+## Current work
 
-The repo ships an app spec at `.do/app.yaml`.
+| Workstream | Status |
+| --- | --- |
+| Unified deployment controller | In development. Read-only inspection, authenticated evidence verification, protected bundle publication and an isolated transaction runner exist. Complete CI production, installed lifecycle commands, immutable application releases and recovery remain open. |
+| Documentation modernization | Underway across the repository, including architecture, integrations, operations and historical records. |
+| Product roadmap | Further priorities and their order need review against current merged work and operator evidence. |
 
-1. In DigitalOcean go to **Apps → Create App → GitHub**, authorize the
-   `gmi-security/Vuln` repo, and pick branch `claude/vuln-site-design-vxswd6`
-   (auto-deploy on push). App Platform detects Node and uses
-   `npm run build` / `npm start` on port 3000.
-2. Under **Environment Variables** set `NESSUS_ACCESS_KEY` and
-   `NESSUS_SECRET_KEY` (mark both *Encrypt*). `NESSUS_URL` and
-   `NESSUS_TLS_INSECURE=1` are pre-filled by the spec.
-3. Pick an instance (basic-xxs is fine) and click **Create Resources**.
+The proposed `sudo vuln deploy` command is **not yet an installed or verified deployment method**. See the [controller development status](docs/controller-readonly.md) and [integration plan](docs/unified-controller-infrastructure-plan.md) for current boundaries and rollout gates.
 
-Alternatively with the CLI: `doctl apps create --spec .do/app.yaml`.
+## Architecture
 
-The console has no login yet — anyone with the app URL can start scans, so
-restrict access (App Platform allows trusted-source IP rules, or front it
-with your VPN) until auth lands.
+VULN is a Next.js application with server-side routes and a PostgreSQL-backed persistence option. Production configuration requires persistent storage; the environment example warns that an in-memory store loses data on restart. The application supports a normal runtime and an optional Linux split runtime, with separate web and worker roles. Reporting and Spotlight summary workers have separate build artifacts and configuration.
+
+GitHub OAuth and organization membership checks are implemented in the application. Individual routes and integrations apply additional access controls; their presence does not imply every endpoint uses the same authorization mechanism.
+
+[VulnV2](https://github.com/gmi-security/VulnV2) and [GMI MCP](https://github.com/gmi-security/gmi-mcp) are separate repositories. Their services and deployment paths are outside the initial proposed VULN controller scope.
 
 ## Development
 
-```bash
-npm install
+For a clean development checkout, install the locked dependencies and start the development server:
+
+```sh
+npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Data is kept in an
-in-memory store (`lib/store.ts`) seeded with recent scan history; swap it for
-Postgres/Prisma when persistence is needed — API routes only talk to the store
-functions.
+Use isolated test data, a non-production database and synthetic or disabled integrations. `VULN_DISABLE_SCHEDULER` does not disable every manual integration action; do not provide production credentials to a development or test environment. Review [.env.example](.env.example) before configuration and keep secrets outside the repository.
+
+Run `npm run validate` for the partial local validation profile, or `npm run validate:child -- docs` for its documentation check. The current local profile checks lint, types, the inventoried unit suite, controller tests, selected documentation and both worker builds. It does not install dependencies or run the full database, security, browser and built-app matrix. `npm run validate -- --ci` intentionally fails until the full mandatory CI producer is implemented.
+
+Other existing scripts include `npm run lint`, `npm run build`, `npm run build:summary-worker` and `npm run build:reporting-worker`. Confirm the appropriate Node/npm versions and run the relevant tests for a change; the production runtime and current deployment are not verified by this README.
+
+## Operations and recovery
+
+The checked-in DigitalOcean App Platform specifications and dated rollout documents describe particular configurations or historical plans. Verify the live deployment, process owners, storage authority, workers, jobs and recovery procedures before using them as operational instructions.
+
+The [storage recovery guide](docs/operations/storage-recovery.md) describes preservation of pending in-memory changes, writer ownership and recovery checks. A Git reset alone does not restore database state or necessarily recover unsaved analyst changes. Schema migrations and production deployment require their own reviewed procedures.
+
+## Find what you need
+
+| Task | Reference |
+| --- | --- |
+| Understand the planned controller | [Unified deployment plan](docs/unified-deployment-plan.md) · [Infrastructure integration](docs/unified-controller-infrastructure-plan.md) |
+| Review documentation work | [Documentation overhaul](docs/documentation-overhaul-plan.md) · [README modernization plan](docs/readme-modernization-plan.md) |
+| Understand persistence and recovery | [Storage recovery](docs/operations/storage-recovery.md) · [Database migration inventory](docs/db-migration-inventory.md) · [Platform store cutover](docs/platform-store-cutover.md) |
+| Review customer and connector routing | [Customer connector registry](docs/customer-connector-registry.md) · [Connector sync schedule](docs/connector-sync-schedule.md) |
+| Review scanner safety | [External scan admission](docs/external-scan-admission.md) · [Dispatch](docs/external-scan-controlled-dispatch.md) · [Reconciliation](docs/external-scan-reconciliation.md) |
+| Understand background workers | [Customer reporting worker](docs/customer-reporting-worker.md) · [Spotlight summary worker](docs/spotlight-summary-worker.md) |
+
+Some linked plans and incident records are dated. Their observations are evidence from their stated dates, not proof of current production configuration.
+
+## Contributing
+
+Use a scoped branch and pull request, run the checks relevant to the change, and update the associated documentation. Keep current capabilities, proposed work, merged changes and verified deployments distinct. Preserve historical recovery evidence when replacing outdated guidance.

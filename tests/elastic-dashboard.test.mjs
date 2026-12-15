@@ -21,9 +21,9 @@ async function load(path) {
   const source = await readFile(path, "utf8");
   if (modules.has(path)) return modules.get(path);
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  const module = new SourceTextModule(js, { identifier: path });
-  modules.set(path, module);
-  await module.link(async (specifier) => {
+  const loadedVmModule = new SourceTextModule(js, { identifier: path });
+  modules.set(path, loadedVmModule);
+  await loadedVmModule.link(async (specifier) => {
     if (specifier === "@/components/CveText") return load("components/CveText.tsx");
     if (specifier === "@/lib/elastic-dashboard") return load("lib/elastic-dashboard.ts");
     if (overrides.has(specifier)) {
@@ -36,7 +36,7 @@ async function load(path) {
     const values = specifier === "rrule" ? { ...imported.default,...imported } : imported;
     return new SyntheticModule(Object.keys(values), function () { for (const key of Object.keys(values)) this.setExport(key, values[key]); });
   });
-  return module;
+  return loadedVmModule;
 }
 const contractModule = await load("lib/elastic-dashboard.ts");
 await contractModule.evaluate();
@@ -102,11 +102,11 @@ test("line charts sort and retain real time coordinates and missing points", () 
 });
 
 test("native charts render valid SVG, accessible data, and explicit empty states", async () => {
-  const module = await load("components/ElasticResultChart.tsx");
-  await module.evaluate();
+  const loadedVmModule = await load("components/ElasticResultChart.tsx");
+  await loadedVmModule.evaluate();
   const chart = { category: "tier", value: "count" };
   const base = { columns: [{ name: "tier", type: "keyword" }, { name: "count", type: "long" }], rows: [["P1", 8], ["P2", 12]], truncated: false };
-  const render = (display, result = base) => renderToStaticMarkup(createElement(module.namespace.default, { result, definition: { display, chart } }));
+  const render = (display, result = base) => renderToStaticMarkup(createElement(loadedVmModule.namespace.default, { result, definition: { display, chart } }));
   for (const display of ["bar", "line", "doughnut"]) {
     const html = render(display);
     assert.match(html, /<svg/);
@@ -123,7 +123,7 @@ test("native charts render valid SVG, accessible data, and explicit empty states
   assert.doesNotMatch(render("bar", { ...base, rows: [["P1", -2], ["P2", 0], ["P3", 8]] }), /NaN|Infinity/);
   const gaps = render("line", { ...base, rows: [["P1", 2], ["P2", null], ["P3", 8]] });
   assert.match(gaps, /d="M[^"]* M/);
-  const severityChart = renderToStaticMarkup(createElement(module.namespace.default, {
+  const severityChart = renderToStaticMarkup(createElement(loadedVmModule.namespace.default, {
     result: { columns: [{ name: "severity", type: "keyword" }, { name: "unique_cves", type: "long" }], rows: [["Critical", 3], ["High", 5], ["Medium", 2], ["Low", 1], ["None", 0], ["Unknown", 0]], truncated: false },
     definition: { display: "doughnut", chart: { category: "severity", value: "unique_cves" } },
   }));
@@ -166,9 +166,9 @@ test("async queries wait for completion, reject partial data, and clean up owned
     assert.ok(reply, "Unexpected Elastic request");
     return { body: reply, warning: false };
   } });
-  const module = await load("lib/elastic-async-client.ts");
-  await module.evaluate();
-  const execute = (budget) => module.namespace.executeEsqlAsync({ endpoint: "https://elastic.example.com", apiKey: "never-sent" }, "ROW x = 1", budget);
+  const loadedVmModule = await load("lib/elastic-async-client.ts");
+  await loadedVmModule.evaluate();
+  const execute = (budget) => loadedVmModule.namespace.executeEsqlAsync({ endpoint: "https://elastic.example.com", apiKey: "never-sent" }, "ROW x = 1", budget);
   const complete = { columns: numeric.columns, values: numeric.rows, is_running: false };
   replies = [complete];
   assert.deepEqual(await execute(), numeric);

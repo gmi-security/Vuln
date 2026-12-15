@@ -20,6 +20,7 @@ async function harness(existing=false){
   './reporting-tenant-scope':{customerFalconTenantIds:never},
   './reporting-direct-sources':{atlasFalconReviewPacket:never},
   './patch-group-ticket-types':{automatedGroupTicketBody:never},
+  './patch-coverage':{groupTicketsOverlap:()=>false},
   './connectwise-client':Object.fromEntries(['cwId','cwRequest','findCWRequest','parseRouting','ticketUrl',
    'uploadPatchCsv','validateCWRouting'].map(name=>[name,never]).concat([['CWRequestError',class CWRequestError extends Error{}]])),
  };

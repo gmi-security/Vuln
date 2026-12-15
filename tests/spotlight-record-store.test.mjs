@@ -7,10 +7,10 @@ import ts from "typescript";
 
 const source = await readFile(new URL("../lib/spotlight-record-store.ts", import.meta.url), "utf8");
 let runtimeDb;
-const module = new SourceTextModule(ts.transpileModule(source, {
+const loadedVmModule = new SourceTextModule(ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText);
-await module.link(async name => {
+await loadedVmModule.link(async name => {
   if (name === "./persist") return new SyntheticModule(["applicationDatabase"], function () {
     this.setExport("applicationDatabase", () => runtimeDb);
   });
@@ -19,8 +19,8 @@ await module.link(async name => {
     for (const key of Object.keys(values)) this.setExport(key, values[key]);
   });
 });
-await module.evaluate();
-const { createSpotlightRecordStore } = module.namespace;
+await loadedVmModule.evaluate();
+const { createSpotlightRecordStore } = loadedVmModule.namespace;
 
 test("automatic resume refuses to create a new run when its pinned checkpoint disappeared", async () => {
   const calls = [];
@@ -490,7 +490,7 @@ test("runtime Spotlight storage uses the established application database withou
   const calls = [];
   runtimeDb = { query: async sql => { calls.push(String(sql)); return { rows: [], rowCount: 1 }; } };
   try {
-    await module.namespace.beginSpotlightRun("CO-147284");
+    await loadedVmModule.namespace.beginSpotlightRun("CO-147284");
     assert.ok(calls.some(sql => sql.includes("CREATE TABLE IF NOT EXISTS spotlight_import_runs")));
     assert.ok(calls.some(sql => sql.includes("INSERT INTO spotlight_import_runs")));
   } finally {
@@ -520,7 +520,7 @@ test("runtime Spotlight storage retries a query once after a transient pool conn
     return { rows: [], rowCount: 1 };
   } };
   try {
-    await module.namespace.beginSpotlightRun("CO-147284");
+    await loadedVmModule.namespace.beginSpotlightRun("CO-147284");
     assert.ok(sawInsert, "beginSpotlightRun should have completed past the retried query");
   } finally {
     runtimeDb = undefined;
@@ -535,7 +535,7 @@ test("runtime Spotlight storage does not retry a query failure that isn't a conn
   let attempts = 0;
   runtimeDb = { query: async () => { attempts++; throw new Error("syntax error at or near \"SELCT\""); } };
   try {
-    await assert.rejects(() => module.namespace.beginSpotlightRun("CO-147284"), /syntax error/i);
+    await assert.rejects(() => loadedVmModule.namespace.beginSpotlightRun("CO-147284"), /syntax error/i);
     assert.equal(attempts, 1);
   } finally {
     runtimeDb = undefined;
@@ -558,7 +558,7 @@ test("runtime Spotlight storage retries db.connect() once after a transient pool
     },
   };
   try {
-    const lock = await module.namespace.acquireSpotlightWorkerLock("CO-147284");
+    const lock = await loadedVmModule.namespace.acquireSpotlightWorkerLock("CO-147284");
     assert.equal(attempts, 2);
     await lock.release();
   } finally {

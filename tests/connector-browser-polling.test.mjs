@@ -31,18 +31,18 @@ async function mount(component, props = {}) {
   async function load(path, expose = false) {
     let source = await readFile(new URL(path, import.meta.url), "utf8");
     if (expose) source += "\nexport { SyncAllButton, IntegrationCard };";
-    const module = new SourceTextModule(ts.transpileModule(source, { compilerOptions: {
+    const loadedVmModule = new SourceTextModule(ts.transpileModule(source, { compilerOptions: {
       target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX,
     } }).outputText);
-    await module.link(name => {
+    await loadedVmModule.link(name => {
       if (name === "@/lib/browser-polling") return load("../lib/browser-polling.ts");
       if (imports[name]) return imports[name];
       throw new Error(`Unexpected dependency ${name}`);
     });
-    await module.evaluate(); return module;
+    await loadedVmModule.evaluate(); return loadedVmModule;
   }
-  const module = await load("../components/VulnConnectorsPage.tsx", true);
-  const tree = module.namespace[component](props);
+  const loadedVmModule = await load("../components/VulnConnectorsPage.tsx", true);
+  const tree = loadedVmModule.namespace[component](props);
   const cleanups = effects.map(effect => effect());
   function button(node, label) {
     if (!node || typeof node !== "object") return null;

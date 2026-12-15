@@ -20,16 +20,16 @@ const targetMatcher = targets => {
     throw Error("invalid network");
   return () => false;
 };
-const module = new SourceTextModule(js);
-await module.link(async spec => {
+const loadedVmModule = new SourceTextModule(js);
+await loadedVmModule.link(async spec => {
   assert.equal(spec, "./scanner-target-scope");
   return new SyntheticModule(["scannerExactTargetKey", "scannerTargetMatcher"], function () {
     this.setExport("scannerExactTargetKey", key);
     this.setExport("scannerTargetMatcher", targetMatcher);
   });
 });
-await module.evaluate();
-const { compareApprovedScannerTargets: compare } = module.namespace;
+await loadedVmModule.evaluate();
+const { compareApprovedScannerTargets: compare } = loadedVmModule.namespace;
 const nessus = (targets, companyId="CO-A") => ({ provider: "nessus", companyId, sourceScope: "7", targets });
 const bridge = (targets, companyId="CO-A") => ({ provider: "vulners", companyId, targets });
 

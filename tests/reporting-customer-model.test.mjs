@@ -14,9 +14,9 @@ async function load(path) {
   await mod.link(async name => load(resolve(dirname(path), `${name}.ts`)));
   return mod;
 }
-const module = await load('lib/reporting-customer-model.ts');
-await module.evaluate();
-const { buildCustomerReportingModel } = module.namespace;
+const loadedVmModule = await load('lib/reporting-customer-model.ts');
+await loadedVmModule.evaluate();
+const { buildCustomerReportingModel } = loadedVmModule.namespace;
 
 const company = { id: 'CO-1', name: 'Openworks' };
 const finding = (id, extra = {}) => ({ id, companyId: 'CO-1', connector: 'nessus', status: 'Open',

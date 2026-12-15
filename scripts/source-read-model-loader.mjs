@@ -27,10 +27,10 @@ export async function loadSpotlightSummaryModules() {
   function load(name) {
     if (!allowed.has(name)) throw new Error('Unexpected summary dependency.');
     if (cache.has(name)) return cache.get(name);
-    const module = new SourceTextModule(ts.transpileModule(readFileSync(new URL(`../lib/${name}.ts`,import.meta.url),'utf8'),
+    const loadedVmModule = new SourceTextModule(ts.transpileModule(readFileSync(new URL(`../lib/${name}.ts`,import.meta.url),'utf8'),
       {compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText);
-    cache.set(name,module);
-    return module;
+    cache.set(name,loadedVmModule);
+    return loadedVmModule;
   }
   const store = load('spotlight-summary-store');
   const linker = spec => spec === 'node:crypto'

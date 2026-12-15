@@ -15,8 +15,8 @@ const strictExact=value=>{
     throw Error("Invalid exact target");
   return value.toLowerCase().replace(/\.$/,"");
 };
-const module=new SourceTextModule(js);
-await module.link(async name=>{
+const loadedVmModule=new SourceTextModule(js);
+await loadedVmModule.link(async name=>{
   if(name==="node:crypto")return new SyntheticModule(["createHash"],function(){
     this.setExport("createHash",createHash);
   });
@@ -25,8 +25,8 @@ await module.link(async name=>{
     this.setExport("scannerExactTargetKey",strictExact);
   });
 });
-await module.evaluate();
-const {verifyGreenboneTerminalTarget}=module.namespace;
+await loadedVmModule.evaluate();
+const {verifyGreenboneTerminalTarget}=loadedVmModule.namespace;
 
 const NOW = Date.parse("2026-11-06T02:00:00.000Z");
 const C = {

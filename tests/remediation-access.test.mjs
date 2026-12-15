@@ -32,10 +32,10 @@ async function harness({ enabled = true, elastic = true, accessError, canManage 
     const code = ts.transpileModule(await readFile(path, 'utf8'), { compilerOptions: {
       target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX,
     } }).outputText;
-    const module = new SourceTextModule(code);
-    modules.set(file, module);
-    await module.link(load);
-    return module;
+    const loadedVmModule = new SourceTextModule(code);
+    modules.set(file, loadedVmModule);
+    await loadedVmModule.link(load);
+    return loadedVmModule;
   }
   const page = await load('app/remediation/page.tsx'); await page.evaluate();
   return { render: query => page.namespace.default({ searchParams: Promise.resolve(query) }), calls };

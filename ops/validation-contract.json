@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "identityFields": ["repository", "commitSha", "treeSha", "lockfileSha256", "workflow", "job", "runId", "attempt", "releaseArtifactSha256"],
+  "stages": [
+    { "id": "preflight", "requiresTests": false },
+    { "id": "dependencies", "requiresTests": false },
+    { "id": "security", "requiresTests": false },
+    { "id": "lint", "requiresTests": false },
+    { "id": "types", "requiresTests": false },
+    { "id": "test-inventory", "requiresTests": true },
+    { "id": "unit", "requiresTests": true },
+    { "id": "database", "requiresTests": true },
+    { "id": "controller", "requiresTests": true },
+    { "id": "docs", "requiresTests": true },
+    { "id": "browser", "requiresTests": true },
+    { "id": "web-build", "requiresTests": false },
+    { "id": "summary-worker", "requiresTests": false },
+    { "id": "reporting-worker", "requiresTests": false },
+    { "id": "smoke", "requiresTests": true },
+    { "id": "identity", "requiresTests": false }
+  ],
+  "gates": ["trivy-vulnerability", "trivy-secrets", "scanner-reservation"]
+}

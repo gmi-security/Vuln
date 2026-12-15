@@ -7,10 +7,10 @@ import ts from 'typescript';
 
 async function load(path) {
   const code = ts.transpileModule(await readFile(path, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-  const module = new SourceTextModule(code, { identifier: path });
-  await module.link(() => { throw new Error('Unexpected runtime import'); });
-  await module.evaluate();
-  return module.namespace;
+  const loadedVmModule = new SourceTextModule(code, { identifier: path });
+  await loadedVmModule.link(() => { throw new Error('Unexpected runtime import'); });
+  await loadedVmModule.evaluate();
+  return loadedVmModule.namespace;
 }
 
 const { patchReviewRows } = await load(resolve('lib/patch-review-rows.ts'));

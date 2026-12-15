@@ -19,9 +19,9 @@ async function load(path) {
   });
   return mod;
 }
-const module = await load('lib/reporting-consolidation.ts');
-await module.evaluate();
-const { buildStoredFindingGroups } = module.namespace;
+const loadedVmModule = await load('lib/reporting-consolidation.ts');
+await loadedVmModule.evaluate();
+const { buildStoredFindingGroups } = loadedVmModule.namespace;
 const company = { id: 'CO-147284', name: 'Atlas Healthcare' };
 const finding = (id, source, cve = 'CVE-2026-1234', overrides = {}) => ({
   id, companyId: company.id, connector: source, cve, asset: `host-${id}`, status: 'Open',

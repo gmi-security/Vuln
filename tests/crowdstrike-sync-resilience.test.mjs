@@ -13,15 +13,15 @@ import test from "node:test";
 import ts from "typescript";
 
 const source = await readFile(new URL("../lib/crowdstrike.ts", import.meta.url), "utf8");
-const module = new SourceTextModule(ts.transpileModule(source, {
+const loadedVmModule = new SourceTextModule(ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText);
-await module.link(async (name) => {
+await loadedVmModule.link(async (name) => {
   const values = await import(name);
   return new SyntheticModule(Object.keys(values), function () { for (const key of Object.keys(values)) this.setExport(key, values[key]); });
 });
-await module.evaluate();
-const { falconListAssets, spotlightListFindings, spotlightFindingBatches, falconProbeCounts, createSpotlightSession } = module.namespace;
+await loadedVmModule.evaluate();
+const { falconListAssets, spotlightListFindings, spotlightFindingBatches, falconProbeCounts, createSpotlightSession } = loadedVmModule.namespace;
 
 async function withFetch(handler, work) {
   const original = globalThis.fetch, calls = [];

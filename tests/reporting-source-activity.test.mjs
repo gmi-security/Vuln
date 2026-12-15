@@ -7,10 +7,10 @@ import ts from 'typescript';
 
 const path = resolve('lib/reporting-source-activity.ts');
 const code = ts.transpileModule(await readFile(path, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-const module = new SourceTextModule(code, { identifier: path });
-await module.link(() => { throw new Error('Unexpected runtime import'); });
-await module.evaluate();
-const { buildSourceActivity, recordVulnersEnrichment } = module.namespace;
+const loadedVmModule = new SourceTextModule(code, { identifier: path });
+await loadedVmModule.link(() => { throw new Error('Unexpected runtime import'); });
+await loadedVmModule.evaluate();
+const { buildSourceActivity, recordVulnersEnrichment } = loadedVmModule.namespace;
 
 const finding = (connector, extra = {}) => ({ companyId: 'CO-1', connector, seenBy: [connector], status: 'Open', lastSeen: '2026-09-27T10:00:00Z', ...extra });
 const scan = (connector, status = 'Completed') => ({ companyId: 'CO-1', connector, status,

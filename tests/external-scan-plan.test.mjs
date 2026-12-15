@@ -34,16 +34,16 @@ const matcher=targets=>{
     return n!==null&&n>=r.low&&n<r.low+r.size;
   });
 };
-const module=new SourceTextModule(js);
-await module.link(async name=>{
+const loadedVmModule=new SourceTextModule(js);
+await loadedVmModule.link(async name=>{
   assert.equal(name,"./scanner-target-scope");
   return new SyntheticModule(["scannerExactTargetKey","scannerTargetMatcher"],function(){
     this.setExport("scannerExactTargetKey",keys);
     this.setExport("scannerTargetMatcher",matcher);
   });
 });
-await module.evaluate();
-const {buildExternalScanPlan:plan}=module.namespace;
+await loadedVmModule.evaluate();
+const {buildExternalScanPlan:plan}=loadedVmModule.namespace;
 
 const scan=(id=11,at="2026-11-04T01:00:00Z")=>({
   nessusScanId:id,scanName:"Nessus "+id,enabled:true,

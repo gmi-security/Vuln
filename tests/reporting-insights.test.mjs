@@ -8,14 +8,14 @@ import ts from 'typescript';
 
 const path = resolve('lib/reporting-insights.ts');
 const code = ts.transpileModule(await readFile(path, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-const module = new SourceTextModule(code, { identifier: path });
-await module.link(async name => {
+const loadedVmModule = new SourceTextModule(code, { identifier: path });
+await loadedVmModule.link(async name => {
   const childPath = resolve(dirname(path), `${name}.ts`);
   const childCode = ts.transpileModule(await readFile(childPath, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
   return new SourceTextModule(childCode, { identifier: childPath });
 });
-await module.evaluate();
-const { buildCustomerInsights } = module.namespace;
+await loadedVmModule.evaluate();
+const { buildCustomerInsights } = loadedVmModule.namespace;
 
 test('customer views exclude other companies and resolved findings while preserving source evidence', () => {
   const findings = [

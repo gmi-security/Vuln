@@ -14,20 +14,20 @@ async function load(path) {
   path = resolve(path);
   if (modules.has(path)) return modules.get(path);
   const source = await readFile(path,"utf8");
-  const module = new SourceTextModule(ts.transpileModule(source,{ compilerOptions:{ target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext } }).outputText,{ identifier:path });
-  modules.set(path,module);
-  await module.link(async specifier => {
+  const loadedVmModule = new SourceTextModule(ts.transpileModule(source,{ compilerOptions:{ target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext } }).outputText,{ identifier:path });
+  modules.set(path,loadedVmModule);
+  await loadedVmModule.link(async specifier => {
     if (specifier === "./persist") return new SyntheticModule(["applicationDatabase"],function() { this.setExport("applicationDatabase",()=>null); });
     if (specifier.startsWith(".")) return load(resolve(dirname(path),specifier+".ts"));
     const values = await import(specifier);
     return new SyntheticModule(Object.keys(values),function() { for (const key of Object.keys(values)) this.setExport(key,values[key]); });
   });
-  return module;
+  return loadedVmModule;
 }
 const clientModule = await load("lib/defender-client.ts"); await clientModule.evaluate();
 const storeModule = await load("lib/defender-store.ts"); await storeModule.evaluate();
-const module = await load("lib/defender-worker.ts"); await module.evaluate();
-const worker = module.namespace;
+const loadedVmModule = await load("lib/defender-worker.ts"); await loadedVmModule.evaluate();
+const worker = loadedVmModule.namespace;
 const client = (await load("lib/defender-client.ts")).namespace;
 const { createDefenderStore } = (await load("lib/defender-store.ts")).namespace;
 process.env.NEXTAUTH_SECRET = randomBytes(32).toString("hex");

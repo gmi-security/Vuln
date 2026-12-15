@@ -6,12 +6,12 @@ import test from "node:test";
 import ts from "typescript";
 
 const source = await readFile(new URL("../lib/spotlight-import.ts", import.meta.url), "utf8");
-const module = new SourceTextModule(ts.transpileModule(source, {
+const loadedVmModule = new SourceTextModule(ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText);
-await module.link(() => { throw new Error("Spotlight import core must have no runtime dependencies."); });
-await module.evaluate();
-const { selectSpotlightTenant, runSpotlightImport } = module.namespace;
+await loadedVmModule.link(() => { throw new Error("Spotlight import core must have no runtime dependencies."); });
+await loadedVmModule.evaluate();
+const { selectSpotlightTenant, runSpotlightImport } = loadedVmModule.namespace;
 
 const primary = { label: "primary", clientId: "primary-id", clientSecret: "secret", baseUrl: "https://primary" };
 const atlas = { label: "Atlas HealthCare", customerName: "Atlas HealthCare", clientId: "atlas-id", clientSecret: "secret", baseUrl: "https://atlas" };
