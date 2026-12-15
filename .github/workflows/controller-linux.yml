@@ -25,6 +25,7 @@ jobs:
         run: |
           node --test --test-reporter=tap \
             tests/artifact-integrity.test.mjs \
+            tests/controller-bundle.test.mjs \
             tests/controller-commands.test.mjs \
             tests/controller-readiness.test.mjs \
             tests/deployment-journal.test.mjs \

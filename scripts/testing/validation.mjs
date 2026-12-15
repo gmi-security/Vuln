@@ -14,7 +14,7 @@ const stages = Object.freeze([
     ["--test", "tests/documentation-links.test.mjs"],
     ["scripts/check-documentation.mjs", "README.md", "docs/index.md", "docs/controller-readonly.md", "docs/documentation-overhaul-plan.md", "docs/unified-deployment-plan.md", "docs/unified-controller-infrastructure-plan.md", "docs/readme-modernization-plan.md"],
   ] },
-  { id: "controller", commands: [["--test", "tests/controller-readiness.test.mjs", "tests/host-inspection.test.mjs", "tests/controller-commands.test.mjs", "tests/pm2-inspection.test.mjs", "tests/resources.test.mjs", "tests/validation-evidence.test.mjs", "tests/github-evidence.test.mjs", "tests/deployment-journal.test.mjs", "tests/deployment-lock.test.mjs", "tests/deployment-transaction.test.mjs", "tests/artifact-integrity.test.mjs"]] },
+  { id: "controller", commands: [["--test", "tests/controller-readiness.test.mjs", "tests/host-inspection.test.mjs", "tests/controller-commands.test.mjs", "tests/pm2-inspection.test.mjs", "tests/resources.test.mjs", "tests/validation-evidence.test.mjs", "tests/github-evidence.test.mjs", "tests/deployment-journal.test.mjs", "tests/deployment-lock.test.mjs", "tests/deployment-transaction.test.mjs", "tests/artifact-integrity.test.mjs", "tests/controller-bundle.test.mjs"]] },
   { id: "summary-worker", commands: [["node_modules/typescript/bin/tsc", "-p", "tsconfig.summary-worker.json"]] },
   { id: "reporting-worker", commands: [["node_modules/typescript/bin/tsc", "-p", "tsconfig.reporting-worker.json"]] },
 ]);

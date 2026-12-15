@@ -21,6 +21,7 @@
     "tests/connector-sync-batch.test.mjs",
     "tests/connectwise-patch-tickets.test.mjs",
     "tests/connectwise-recovery-batch.test.mjs",
+    "tests/controller-bundle.test.mjs",
     "tests/controller-commands.test.mjs",
     "tests/controller-readiness.test.mjs",
     "tests/crowdstrike-dashboard.test.mjs",
