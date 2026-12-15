@@ -25,8 +25,16 @@ test("configuration rejects unknown fields and remote health probes", () => {
     nodeExecutable: "/usr/bin/node", entrypoint: "scripts/start-app.mjs",
     healthUrl: "http://127.0.0.1:3000/api/health" };
   assert.deepEqual(parseControllerConfig(valid), valid);
+  assert.equal(parseControllerConfig({ ...valid, resourcePolicyFile: "/policy" }).resourcePolicyFile, "/policy");
+  assert.throws(() => parseControllerConfig({ ...valid, resourcePolicyFile: "relative" }), /INVALID_CONFIG/);
+  assert.equal(parseControllerConfig({ ...valid, runtimeUid: 0 }).runtimeUid, 0);
   assert.throws(() => parseControllerConfig({ ...valid, extra: true }), /INVALID_CONFIG/);
   assert.throws(() => parseControllerConfig({ ...valid, healthUrl: "http://example.com/api/health" }), /INVALID_CONFIG/);
+  const service = { version: 1, serviceUnit: "pm2-root.service", runtimeUid: 0,
+    nodeExecutable: "/usr/bin/node", entrypoint: "scripts/start-app.mjs",
+    healthUrl: "http://127.0.0.1:3000/api/health" };
+  assert.deepEqual(parseControllerConfig(service), service);
+  assert.throws(() => parseControllerConfig({ ...service, serviceUnit: "pm2-root.service --user" }), /INVALID_CONFIG/);
 });
 
 test("process identity binds PID start time, owner, executable, entrypoint and release cwd", async () => {

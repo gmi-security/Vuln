@@ -29,12 +29,18 @@ export async function readProtectedJson(path, { anchor = "/", ownerUid = 0 } = {
 }
 
 export function parseControllerConfig(value) {
-  const keys = ["version", "stateFile", "pidFile", "runtimeUid", "nodeExecutable", "entrypoint", "healthUrl"];
+  const base = ["version", "runtimeUid", "nodeExecutable", "entrypoint", "healthUrl"];
+  const service = value?.serviceUnit !== undefined;
+  const keys = service ? [...base, "serviceUnit"] : [...base, "stateFile", "pidFile"];
+  const allowed = [...keys, "resourcePolicyFile", ...(service ? ["stateFile"] : [])];
   try {
     if (!value || typeof value !== "object" || Array.isArray(value) ||
-        Object.keys(value).length !== keys.length || keys.some(key => !Object.hasOwn(value, key)) ||
-        value.version !== 1 || !Number.isSafeInteger(value.runtimeUid) || value.runtimeUid < 1 ||
-        ![value.stateFile, value.pidFile, value.nodeExecutable].every(path => typeof path === "string" && isAbsolute(path)) ||
+        keys.some(key => !Object.hasOwn(value, key)) || Object.keys(value).some(key => !allowed.includes(key)) ||
+        value.version !== 1 || !Number.isSafeInteger(value.runtimeUid) || value.runtimeUid < 0 ||
+        ![value.nodeExecutable, ...(service ? [] : [value.stateFile, value.pidFile])].every(path => typeof path === "string" && isAbsolute(path)) ||
+        (service && (!/^[A-Za-z0-9_.@-]+\.service$/.test(value.serviceUnit) ||
+          (value.stateFile !== undefined && (typeof value.stateFile !== "string" || !isAbsolute(value.stateFile))))) ||
+        (value.resourcePolicyFile !== undefined && (typeof value.resourcePolicyFile !== "string" || !isAbsolute(value.resourcePolicyFile))) ||
         value.entrypoint !== "scripts/start-app.mjs") throw Error();
     const url = new URL(value.healthUrl);
     if (url.protocol !== "http:" || !["127.0.0.1", "[::1]"].includes(url.hostname) ||

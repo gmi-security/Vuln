@@ -4,7 +4,7 @@ The repository now contains `ops/vuln.mjs` with `status`, `preflight`, and `diag
 
 The commands accept only an optional `--json` argument. JSON mode writes one document to stdout and no artwork. Interactive text mode uses the supplied VULN banner. The DEPLOYMENT artwork is present in the renderer for the future deploy command; deploy is rejected by the CLI today. A failed inspection exits nonzero. The commands do not start services, write reports, repair configuration, or change application data.
 
-On Linux, inspection reads `/etc/vuln/controller.json`, then its named state and PID records. All three files and their parent directories must be root owned, free of group/other write access and symlinks; files must have one link and be at most 64 KiB. This is a proposed installation contract, not a claim about the current host. The configuration schema is:
+On Linux, inspection reads `/etc/vuln/controller.json`, then any named state, PID, and resource policy records. These files and their parent directories must be root owned, free of group/other write access and symlinks; files must have one link and be at most 64 KiB. This is a proposed installation contract, not a claim about the current host. The direct-process configuration schema is:
 
 ```json
 {
@@ -14,11 +14,30 @@ On Linux, inspection reads `/etc/vuln/controller.json`, then its named state and
   "runtimeUid": 1001,
   "nodeExecutable": "/absolute/path/to/node",
   "entrypoint": "scripts/start-app.mjs",
-  "healthUrl": "http://127.0.0.1:3000/api/health"
+  "healthUrl": "http://127.0.0.1:3000/api/health",
+  "resourcePolicyFile": "/protected/path/resource-policy.json"
 }
 ```
 
-`state.json` must contain `version: 1`, an absolute `cwd` for the current release, and a 40-character lowercase Git commit `sha`. The PID record must contain a positive integer `pid` and its `/proc/<pid>/stat` start ticks as a decimal string. Process inspection compares the PID start time, real UID, executable, working directory, and exact Node entrypoint argument. Only after that match does it probe the loopback health route, requiring `readReady`, `writeReady`, and enabled, reachable, unblocked persistence. The reported SHA is a protected state assertion; artifact integrity and an independent served-release identity check remain to be built.
+For an existing systemd-managed PM2 service, `serviceUnit` replaces `pidFile`; `stateFile` is optional. The controller asks `systemctl show` for the active service's `MainPID` and reads only that daemon's `/proc` descendants. It does not invoke `pm2`, which could create another daemon. It identifies exactly one application supervisor by its Node entrypoint, verifies its UID, executable and working directory, then checks each direct child's UID, executable, working directory, runtime script and role. Only whitelisted runtime booleans are reported; raw environment values are never returned. An ambiguous or incomplete topology fails closed. A PM2 name alone is not an identity proof.
+
+```json
+{
+  "version": 1,
+  "serviceUnit": "pm2-example.service",
+  "runtimeUid": 1001,
+  "nodeExecutable": "/absolute/path/to/node",
+  "entrypoint": "scripts/start-app.mjs",
+  "healthUrl": "http://127.0.0.1:3000/api/health",
+  "resourcePolicyFile": "/protected/path/resource-policy.json"
+}
+```
+
+In direct-process mode, `state.json` must contain `version: 1`, an absolute `cwd` for the current release, and a 40-character lowercase Git commit `sha`. The PID record must contain a positive integer `pid` and its `/proc/<pid>/stat` start ticks as a decimal string. Process inspection compares the PID start time, real UID, executable, working directory, and exact Node entrypoint argument. Only after that match does it probe the loopback health route, requiring `readReady`, `writeReady`, and enabled, reachable, unblocked persistence. The reported SHA is a protected state assertion; artifact integrity and an independent served-release identity check remain to be built.
+
+The optional protected resource policy contains version 1 and validated numeric thresholds: `minCpu`, `runtimeCpuReserve`, `maxBuildWorkers`, `buildMemoryMiB` (per build worker), `hydrationMemoryMiB`, `runtimeGrowthMiB`, `memoryReserveMiB`, `buildDiskMiB`, `rollbackDiskMiB`, `diskReserveMiB`, and positive `nodeHeapMiB` values for `web`, `worker`, `summary`, and `build`. Status, preflight, and diagnostics sample host CPU architecture, CPU capacity, memory, swap, storage, and the complete observed application process tree. CPU and memory respect effective cgroup v2 limits, including parent cgroups. Build concurrency is bounded by policy, remaining CPU and memory. A resource failure or unverified artifact architecture blocks readiness. A protected state record may store a prior `resources` snapshot for capacity-change reporting. The sampler is called anew for each command; future build and activation paths must sample again immediately before work.
+
+PM2 service mode can inspect a live topology without a state record, but will report artifact architecture as unverified. Neither a checkout SHA nor a process working directory proves the running build. The sampler also reads the Linux boot ID. If a protected baseline records a different boot ID, all commands report `REBOOT_RECONCILIATION_REQUIRED`; reconciliation is manual until a trusted state writer and recovery contract exist. A durable capacity baseline is still pending.
 
 `preflight` always reports `CI_EVIDENCE_UNVERIFIED`, `WORKER_DRAIN_UNVERIFIED`, and `ACTIVATION_NOT_IMPLEMENTED`. These blockers are intentional until trusted GitHub evidence, job ownership and the activation engine exist. The [versioned evidence report assessor](../ops/validation-contract.json) checks the shape of a complete report against expected source/run metadata. Its `releaseArtifactSha256` field names the built release artifact, not the report archive. Independent verification of the downloaded report archive, GitHub API responses and a complete CI producer are still required.
 

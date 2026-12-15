@@ -12,9 +12,10 @@ if (!["status", "preflight", "diagnose"].includes(command) || rest.length || (op
   try {
     if (process.platform !== "linux") throw new Error("HOST_UNSUPPORTED");
     const config = parseControllerConfig(await readProtectedJson("/etc/vuln/controller.json"));
-    const state = await readProtectedJson(config.stateFile);
-    const pidRecord = await readProtectedJson(config.pidFile);
-    report = await inspectHost(command, { config, state, pidRecord });
+    const state = config.stateFile ? await readProtectedJson(config.stateFile) : null;
+    const pidRecord = config.pidFile ? await readProtectedJson(config.pidFile) : null;
+    const resourcePolicy = config.resourcePolicyFile ? await readProtectedJson(config.resourcePolicyFile) : null;
+    report = await inspectHost(command, { config, state, pidRecord, resourcePolicy });
   } catch (error) {
     const code = ["HOST_UNSUPPORTED", "UNPROTECTED_FILE", "INVALID_CONFIG"].includes(error.message) ? error.message : "HOST_INSPECTION_FAILED";
     report = { command, ok: false, code, blockers: [] };
