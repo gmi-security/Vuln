@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { chmod, link, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { calculateControllerBundleDigest, readControllerBundle } from "../ops/controller-bundle.mjs";
-import { publishControllerBundle } from "../ops/installer.mjs";
+import { installOperatorCommand, publishControllerBundle } from "../ops/installer.mjs";
 
 const repository = fileURLToPath(new URL("../", import.meta.url));
 
@@ -72,3 +73,27 @@ test("Linux source links and writable install parent fail closed", { skip: proce
       reviewedSha256: digest, anchor: root, ownerUid: null }), /INSTALL_PARENT_UNPROTECTED/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test("Linux installs a root-scope command from the sealed version and rejects a replaced command",
+  { skip: process.platform !== "linux" }, async () => {
+    const root = await mkdtemp(join(tmpdir(), "vuln-installer-"));
+    try {
+      const versions = join(root, "versions");
+      const bin = join(root, "bin");
+      await mkdir(versions, { mode: 0o700 });
+      await mkdir(bin, { mode: 0o700 });
+      const digest = await calculateControllerBundleDigest(repository);
+      const published = await publishControllerBundle({ sourceRoot: repository, destinationParent: versions,
+        reviewedSha256: digest, anchor: root, ownerUid: null });
+      const commandPath = join(bin, "vuln");
+      const options = { versionPath: published.path, commandPath, nodeExecutable: process.execPath,
+        reviewedSha256: digest, anchor: root, ownerUid: null };
+      assert.equal((await installOperatorCommand(options)).code, "CONTROLLER_COMMAND_INSTALLED");
+      const result = spawnSync(process.execPath, [commandPath, "status"], { encoding: "utf8", timeout: 5000 });
+      assert.equal(result.status, 1);
+      assert.match(result.stdout, /VULN/);
+      await rm(commandPath);
+      await symlink(join(repository, "ops/vuln.mjs"), commandPath);
+      await assert.rejects(() => installOperatorCommand(options), /INSTALL_COMMAND_UNPROTECTED/);
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });

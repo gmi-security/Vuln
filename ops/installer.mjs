@@ -1,5 +1,7 @@
-import { lstat, mkdir, open } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { chmod, lstat, mkdir, open, rename } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import { calculateControllerBundleDigest, readControllerBundle } from "./controller-bundle.mjs";
 
 async function protectedDirectory(path, anchor, ownerUid) {
@@ -54,4 +56,38 @@ export async function publishControllerBundle({ sourceRoot, destinationParent, r
   if (await calculateControllerBundleDigest(destination) !== reviewedSha256)
     throw new Error("INSTALL_WRITE_UNVERIFIED");
   return { ok: true, code: "CONTROLLER_BUNDLE_PUBLISHED", path: destination, digest: reviewedSha256 };
+}
+
+export async function installOperatorCommand({ versionPath, commandPath, nodeExecutable, reviewedSha256,
+  anchor = "/", ownerUid = 0 } = {}) {
+  if (!/^[a-f0-9]{64}$/.test(reviewedSha256 ?? "") ||
+      !isAbsolute(versionPath ?? "") || !isAbsolute(commandPath ?? "") ||
+      !isAbsolute(nodeExecutable ?? "") || !/^[^\s'"`$\\]+$/.test(nodeExecutable))
+    throw new Error("INSTALL_INPUT_INVALID");
+  await protectedDirectory(versionPath, anchor, ownerUid);
+  await protectedDirectory(dirname(commandPath), anchor, ownerUid);
+  if (await calculateControllerBundleDigest(versionPath) !== reviewedSha256)
+    throw new Error("BUNDLE_DIGEST_MISMATCH");
+  const nodeInfo = await lstat(nodeExecutable);
+  if (!nodeInfo.isFile() || nodeInfo.isSymbolicLink() ||
+      (ownerUid !== null && nodeInfo.uid !== ownerUid) || !(nodeInfo.mode & 0o100))
+    throw new Error("NODE_EXECUTABLE_UNTRUSTED");
+  try {
+    const current = await lstat(commandPath);
+    if (!current.isFile() || current.isSymbolicLink() || current.nlink !== 1 ||
+        (ownerUid !== null && current.uid !== ownerUid) ||
+        (process.platform !== "win32" && (current.mode & 0o077)))
+      throw new Error("INSTALL_COMMAND_UNPROTECTED");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  const temporary = join(dirname(commandPath), `.vuln-${randomUUID()}`);
+  const launcher = `#!${nodeExecutable}\nimport(${JSON.stringify(pathToFileURL(join(versionPath, "ops/vuln.mjs")).href)});\n`;
+  const handle = await open(temporary, "wx", 0o500);
+  try { await handle.writeFile(launcher); await handle.sync(); }
+  finally { await handle.close(); }
+  await chmod(temporary, 0o500);
+  await rename(temporary, commandPath);
+  await syncDirectory(dirname(commandPath));
+  return { ok: true, code: "CONTROLLER_COMMAND_INSTALLED", digest: reviewedSha256 };
 }
