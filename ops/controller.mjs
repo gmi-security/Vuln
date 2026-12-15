@@ -26,7 +26,7 @@ async function probeHealth(url) {
   } catch { return { ok: false, code: "HEALTH_UNAVAILABLE" }; }
 }
 
-export async function inspectHost(command, { config, state, pidRecord, resourcePolicy,
+export async function inspectHost(command, { config, state, pidRecord, resourcePolicy, evidence,
   checkProcess = inspectProcess, inspectPm2 = inspectPm2Service, observe = observeResources } = {}) {
   if (!["status", "preflight", "diagnose"].includes(command)) throw new Error("INVALID_COMMAND");
   const serviceMode = Boolean(config.serviceUnit);
@@ -47,17 +47,22 @@ export async function inspectHost(command, { config, state, pidRecord, resourceP
   } else if (resourcePolicy) resources = { ok: false, code: "RESOURCE_NOT_OBSERVED" };
   const capacityChanges = snapshot ? compareCapacity(state?.resources, snapshot) : [];
   const blockers = command === "preflight" ?
-    ["CI_EVIDENCE_UNVERIFIED", "WORKER_DRAIN_UNVERIFIED", "ACTIVATION_NOT_IMPLEMENTED"] : [];
+    [...(evidence?.ok ? [] : ["CI_EVIDENCE_UNVERIFIED"]),
+      "WORKER_DRAIN_UNVERIFIED", "ACTIVATION_NOT_IMPLEMENTED"] : [];
   if (capacityChanges.includes("HOST_REBOOTED")) blockers.push("REBOOT_RECONCILIATION_REQUIRED");
   return { command, ok: process.ok && health.ok && resources.ok && blockers.length === 0,
-    releaseSha: state?.sha, process, health, resources, capacity: snapshot, capacityChanges, blockers };
+    releaseSha: state?.sha, process, health, resources,
+    ...(command === "preflight" ? { evidence: evidence?.ok ? {
+      ok: true, code: evidence.code, sourceSha: evidence.sourceSha, runId: evidence.runId,
+      attempt: evidence.attempt } : { ok: false, code: evidence?.code ?? "CI_EVIDENCE_UNVERIFIED" } } : {}),
+    capacity: snapshot, capacityChanges, blockers };
 }
 
 export function renderReport(report, { json = false, interactive = false } = {}) {
   if (json) return JSON.stringify(report) + "\n";
   const block = art => art.endsWith("\n") ? art : art + "\n";
   const prefix = interactive ? block(logo) + (report.command === "deploy" ? block(deployment) : "") : "VULN\n";
-  const rows = [report.process, report.health, report.resources].filter(Boolean).map(row =>
+  const rows = [report.process, report.health, report.resources, report.evidence].filter(Boolean).map(row =>
     `[${row.ok ? "PASS" : "FAIL"}] ${row.code}`);
   return `${prefix}${report.command.toUpperCase()}\n${report.releaseSha ? `Release assertion: ${report.releaseSha}\n` : ""}${rows.join("\n")}\n${report.capacityChanges?.map(code => `[WARN] ${code}\n`).join("") ?? ""}${report.blockers?.map(code => `[WARN] ${code}`).join("\n") ?? ""}\n`;
 }

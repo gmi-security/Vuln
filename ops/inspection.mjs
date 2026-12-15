@@ -32,7 +32,8 @@ export function parseControllerConfig(value) {
   const base = ["version", "runtimeUid", "nodeExecutable", "entrypoint", "healthUrl"];
   const service = value?.serviceUnit !== undefined;
   const keys = service ? [...base, "serviceUnit"] : [...base, "stateFile", "pidFile"];
-  const allowed = [...keys, "resourcePolicyFile", ...(service ? ["stateFile"] : [])];
+  const allowed = [...keys, "resourcePolicyFile", "evidenceProposalFile", "evidenceCredentialFile",
+    ...(service ? ["stateFile"] : [])];
   try {
     if (!value || typeof value !== "object" || Array.isArray(value) ||
         keys.some(key => !Object.hasOwn(value, key)) || Object.keys(value).some(key => !allowed.includes(key)) ||
@@ -41,6 +42,9 @@ export function parseControllerConfig(value) {
         (service && (!/^[A-Za-z0-9_.@-]+\.service$/.test(value.serviceUnit) ||
           (value.stateFile !== undefined && (typeof value.stateFile !== "string" || !isAbsolute(value.stateFile))))) ||
         (value.resourcePolicyFile !== undefined && (typeof value.resourcePolicyFile !== "string" || !isAbsolute(value.resourcePolicyFile))) ||
+        ((value.evidenceProposalFile === undefined) !== (value.evidenceCredentialFile === undefined)) ||
+        [value.evidenceProposalFile, value.evidenceCredentialFile].some(path =>
+          path !== undefined && (typeof path !== "string" || !isAbsolute(path))) ||
         value.entrypoint !== "scripts/start-app.mjs") throw Error();
     const url = new URL(value.healthUrl);
     if (url.protocol !== "http:" || !["127.0.0.1", "[::1]"].includes(url.hostname) ||

@@ -43,6 +43,12 @@ test("status observes process and persistent readiness without authorizing deplo
     const preflight = await inspectHost("preflight", input);
     assert.equal(preflight.ok, false);
     assert.deepEqual(preflight.blockers, ["CI_EVIDENCE_UNVERIFIED", "WORKER_DRAIN_UNVERIFIED", "ACTIVATION_NOT_IMPLEMENTED"]);
+    const evidenced = await inspectHost("preflight", { ...input, evidence: { ok: true,
+      code: "CI_EVIDENCE_VERIFIED", sourceSha: "b".repeat(40), runId: 42, attempt: 2,
+      token: "must-not-render" } });
+    assert.deepEqual(evidenced.blockers, ["WORKER_DRAIN_UNVERIFIED", "ACTIVATION_NOT_IMPLEMENTED"]);
+    assert.equal(evidenced.evidence.code, "CI_EVIDENCE_VERIFIED");
+    assert.equal(renderReport(evidenced, { json: true }).includes("must-not-render"), false);
   } finally { await new Promise(resolve => http.close(resolve)); }
 });
 

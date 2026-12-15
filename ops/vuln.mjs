@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readProtectedJson, parseControllerConfig } from "./inspection.mjs";
 import { inspectHost, renderReport } from "./controller.mjs";
+import { verifyProtectedCiEvidence } from "./verify-ci-evidence.mjs";
 
 const [command, option, ...rest] = process.argv.slice(2);
 const json = option === "--json";
@@ -15,7 +16,10 @@ if (!["status", "preflight", "diagnose"].includes(command) || rest.length || (op
     const state = config.stateFile ? await readProtectedJson(config.stateFile) : null;
     const pidRecord = config.pidFile ? await readProtectedJson(config.pidFile) : null;
     const resourcePolicy = config.resourcePolicyFile ? await readProtectedJson(config.resourcePolicyFile) : null;
-    report = await inspectHost(command, { config, state, pidRecord, resourcePolicy });
+    const evidence = command === "preflight" && config.evidenceProposalFile ?
+      await verifyProtectedCiEvidence({ proposalFile: config.evidenceProposalFile,
+        credentialFile: config.evidenceCredentialFile }) : null;
+    report = await inspectHost(command, { config, state, pidRecord, resourcePolicy, evidence });
   } catch (error) {
     const code = ["HOST_UNSUPPORTED", "UNPROTECTED_FILE", "INVALID_CONFIG"].includes(error.message) ? error.message : "HOST_INSPECTION_FAILED";
     report = { command, ok: false, code, blockers: [] };

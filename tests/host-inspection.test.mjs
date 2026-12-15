@@ -26,6 +26,9 @@ test("configuration rejects unknown fields and remote health probes", () => {
     healthUrl: "http://127.0.0.1:3000/api/health" };
   assert.deepEqual(parseControllerConfig(valid), valid);
   assert.equal(parseControllerConfig({ ...valid, resourcePolicyFile: "/policy" }).resourcePolicyFile, "/policy");
+  assert.equal(parseControllerConfig({ ...valid, evidenceProposalFile: "/proof.json",
+    evidenceCredentialFile: "/token.json" }).evidenceProposalFile, "/proof.json");
+  assert.throws(() => parseControllerConfig({ ...valid, evidenceProposalFile: "/proof.json" }), /INVALID_CONFIG/);
   assert.throws(() => parseControllerConfig({ ...valid, resourcePolicyFile: "relative" }), /INVALID_CONFIG/);
   assert.equal(parseControllerConfig({ ...valid, runtimeUid: 0 }).runtimeUid, 0);
   assert.throws(() => parseControllerConfig({ ...valid, extra: true }), /INVALID_CONFIG/);

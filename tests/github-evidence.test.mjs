@@ -2,11 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
 import { downloadAuthenticatedArchive, fetchAuthenticatedArtifact, fetchAuthenticatedRun,
   fetchAuthenticatedSource } from "../ops/github-evidence.mjs";
 import { verifyReportArchive } from "../ops/report-archive.mjs";
-import { verifyCiEvidence } from "../ops/verify-ci-evidence.mjs";
+import { verifyCiEvidence, verifyProtectedCiEvidence } from "../ops/verify-ci-evidence.mjs";
 
 const sha = "a".repeat(40);
 const input = { runId: 42, attempt: 2, commitSha: sha, workflow: "release", workflowId: 123,
@@ -209,6 +212,9 @@ test("complete verifier binds authenticated metadata, archive bytes, mandatory g
         url.includes("/artifacts?") ? { total_count: 1, artifacts: [artifact] } : run);
   const options = { ...input, archive, releaseArtifactSha256, fetchImpl, now };
   assert.equal((await verifyCiEvidence(options)).code, "CI_EVIDENCE_VERIFIED");
+  const prebuild = await verifyCiEvidence({ ...options, releaseArtifactSha256: undefined });
+  assert.equal(prebuild.code, "CI_EVIDENCE_VERIFIED");
+  assert.equal(prebuild.releaseArtifactSha256, releaseArtifactSha256);
   const downloadFetch = async (url, fetchOptions) => String(url).endsWith("/artifacts/9/zip") ?
     new Response(null, { status: 302, headers: { location: "https://artifact.example.test/download" } }) :
     String(url).startsWith("https://artifact.example.test/") ? new Response(archive) :
@@ -216,6 +222,20 @@ test("complete verifier binds authenticated metadata, archive bytes, mandatory g
   assert.equal((await verifyCiEvidence({ ...options, archive: undefined,
     allowedArchiveHosts: ["artifact.example.test"], fetchImpl: downloadFetch })).code,
     "CI_EVIDENCE_VERIFIED");
+  if (process.platform === "linux") {
+    const root = await mkdtemp(join(tmpdir(), "vuln-evidence-"));
+    try {
+      const proposalFile = join(root, "proposal.json"), credentialFile = join(root, "credential.json");
+      const { token, ...identity } = input;
+      await writeFile(proposalFile, JSON.stringify({ version: 1, ...identity,
+        allowedArchiveHosts: ["artifact.example.test"] }), { mode: 0o600 });
+      await writeFile(credentialFile, JSON.stringify({ version: 1, token }), { mode: 0o600 });
+      const protectedResult = await verifyProtectedCiEvidence({ proposalFile, credentialFile,
+        anchor: root, ownerUid: null, fetchImpl: downloadFetch, now });
+      assert.equal(protectedResult.code, "CI_EVIDENCE_VERIFIED");
+      assert.equal(JSON.stringify(protectedResult).includes(token), false);
+    } finally { await rm(root, { recursive: true, force: true }); }
+  }
   assert.equal((await verifyCiEvidence({ ...options, releaseArtifactSha256: "e".repeat(64) })).code,
     "EVIDENCE_IDENTITY_MISMATCH");
   const changed = Buffer.from(archive);
