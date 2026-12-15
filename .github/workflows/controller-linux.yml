@@ -35,5 +35,6 @@ jobs:
             tests/github-evidence.test.mjs \
             tests/pm2-inspection.test.mjs \
             tests/resources.test.mjs \
+            tests/release-publication.test.mjs \
             tests/validation-evidence.test.mjs > controller.tap
           node scripts/testing/verify-node-test-report.mjs controller.tap 30

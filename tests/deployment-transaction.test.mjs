@@ -11,8 +11,11 @@ const artifactDigest = "c".repeat(64);
 const adapters = () => ({ verifyEvidence: async ({ sourceSha }) => ({ trusted: true, sourceSha,
   treeSha: "b".repeat(40), runId: 42, attempt: 2, releaseArtifactSha256: artifactDigest }),
   inspectCurrent: async () => ({ generation: "old-generation" }),
-  checkResources: async () => ({ ok: true }), build: async () => {},
-  verifyArtifact: async ({ sourceSha }) => ({ ok: true, sourceSha, digest: artifactDigest }),
+  checkResources: async () => ({ ok: true }),
+  build: async ({ sourceSha }) => ({ path: join(tmpdir(), "vuln-candidate"), sourceSha,
+    digest: artifactDigest }),
+  verifyArtifact: async ({ sourceSha, release }) => ({ ok: Boolean(release?.path), sourceSha,
+    digest: artifactDigest }),
   reconcileSchedulers: async () => ({ exclusive: true }),
   freezeAdmission: async () => ({ frozen: true }),
   drain: async () => ({ writersExited: true, checkpointsDurable: true }),
@@ -61,7 +64,8 @@ test("concurrent attempt cannot enter while first transaction owns the lock", as
   const paused = new Promise(resolve => { resume = resolve; });
   try {
     const steps = adapters();
-    steps.build = async () => { entered(); await paused; };
+    const originalBuild = steps.build;
+    steps.build = async context => { entered(); await paused; return originalBuild(context); };
     const first = runDeploymentTransaction({ ...f, adapters: steps });
     await blocked;
     await assert.rejects(() => runDeploymentTransaction({ ...f, adapters: adapters() }), /OPERATION_BUSY/);
@@ -125,6 +129,20 @@ test("artifact and active release must match the digest authenticated for this t
       assert.ok((await readdir(f.root)).includes("lock"));
     } finally { await rm(f.root, { recursive: true, force: true }); }
   }
+});
+
+test("build publication identity is fixed before drain or activation", async () => {
+  const f = await fixture();
+  let drained = false;
+  try {
+    const steps = adapters();
+    steps.build = async () => ({ path: join(f.root, "candidate"), sourceSha: sha,
+      digest: "d".repeat(64) });
+    steps.drain = async () => { drained = true; return { writersExited: true, checkpointsDurable: true }; };
+    await assert.rejects(() => runDeploymentTransaction({ ...f, adapters: steps }), /BUILD_IDENTITY_MISMATCH/);
+    assert.equal(drained, false);
+    assert.ok((await readdir(f.root)).includes("lock"));
+  } finally { await rm(f.root, { recursive: true, force: true }); }
 });
 
 test("changed lock ownership prevents activation", async () => {

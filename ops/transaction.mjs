@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { acquireDeploymentLock } from "./lock.mjs";
 import { beginJournal, appendJournal } from "./journal.mjs";
 
@@ -32,30 +32,34 @@ export async function runDeploymentTransaction({ lockPath, journalRoot, sourceSh
   if (!before?.generation || typeof before.generation !== "string") throw new Error("RUNTIME_GENERATION_UNVERIFIED");
   await lock.assertOwner();
   requireProof(await adapters.checkResources({ ...verified, phase: "build" }), "ok", "RESOURCES_UNAVAILABLE");
-  await adapters.build(verified);
-  const artifact = await adapters.verifyArtifact(verified);
+  const built = await adapters.build(verified);
+  if (!isAbsolute(built?.path ?? "") || built.sourceSha !== sourceSha ||
+      built.digest !== evidence.releaseArtifactSha256) throw new Error("BUILD_IDENTITY_MISMATCH");
+  const candidate = Object.freeze({ ...verified, release: Object.freeze({
+    path: built.path, sourceSha: built.sourceSha, digest: built.digest }) });
+  const artifact = await adapters.verifyArtifact(candidate);
   requireProof(artifact, "ok", "ARTIFACT_UNVERIFIED");
   if (artifact.sourceSha !== sourceSha || artifact.digest !== evidence.releaseArtifactSha256)
     throw new Error("ARTIFACT_IDENTITY_MISMATCH");
   await appendJournal(journalPath, lock.operationId, "BUILT");
-  requireProof(await adapters.reconcileSchedulers(verified), "exclusive", "SCHEDULER_OWNERSHIP_UNVERIFIED");
+  requireProof(await adapters.reconcileSchedulers(candidate), "exclusive", "SCHEDULER_OWNERSHIP_UNVERIFIED");
   await lock.assertOwner();
   await appendJournal(journalPath, lock.operationId, "DRAINING");
-  requireProof(await adapters.freezeAdmission(verified), "frozen", "ADMISSION_NOT_FROZEN");
-  const drained = await adapters.drain(verified);
+  requireProof(await adapters.freezeAdmission(candidate), "frozen", "ADMISSION_NOT_FROZEN");
+  const drained = await adapters.drain(candidate);
   requireProof(drained, "writersExited", "WRITER_DRAIN_UNVERIFIED");
   requireProof(drained, "checkpointsDurable", "CHECKPOINTS_UNVERIFIED");
   await appendJournal(journalPath, lock.operationId, "DRAINED");
-  requireProof(await adapters.checkResources({ ...verified, phase: "activation" }), "ok", "RESOURCES_UNAVAILABLE");
-  const current = await adapters.inspectCurrent(verified);
+  requireProof(await adapters.checkResources({ ...candidate, phase: "activation" }), "ok", "RESOURCES_UNAVAILABLE");
+  const current = await adapters.inspectCurrent(candidate);
   if (current?.generation !== before.generation &&
       !(current?.generation === null && current?.priorGenerationExited === true))
     throw new Error("RUNTIME_GENERATION_CHANGED");
   await lock.assertOwner();
   await appendJournal(journalPath, lock.operationId, "ACTIVATING");
-  await adapters.activate(verified);
+  await adapters.activate(candidate);
   await appendJournal(journalPath, lock.operationId, "VERIFYING");
-  const active = await adapters.verifyActive(verified);
+  const active = await adapters.verifyActive(candidate);
   for (const key of ["readReady", "writeReady", "writerExclusive", "releaseMatch", "schedulerExclusive"])
     requireProof(active, key, "ACTIVATION_UNVERIFIED");
   if (active.operationId !== lock.operationId || active.sourceSha !== sourceSha)

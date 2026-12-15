@@ -6,7 +6,7 @@ import { isAbsolute, join } from "node:path";
 export const controllerBundlePaths = Object.freeze([
   "ops/artifact.mjs", "ops/controller.mjs", "ops/github-evidence.mjs", "ops/inspection.mjs",
   "ops/journal.mjs", "ops/lock.mjs", "ops/pm2-inspection.mjs", "ops/report-archive.mjs",
-  "ops/resources.mjs", "ops/transaction.mjs", "ops/validation-contract.json",
+  "ops/release-publication.mjs", "ops/resources.mjs", "ops/transaction.mjs", "ops/validation-contract.json",
   "ops/verify-ci-evidence.mjs", "ops/vuln.mjs",
   "scripts/testing/controller-readiness.mjs", "scripts/testing/evidence.mjs",
   "docs/assets/branding/vuln-terminal.txt", "docs/assets/branding/deployment-terminal.txt",

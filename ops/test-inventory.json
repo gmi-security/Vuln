@@ -129,6 +129,7 @@
     "tests/platform-records.test.mjs",
     "tests/pm2-inspection.test.mjs",
     "tests/remediation-access.test.mjs",
+    "tests/release-publication.test.mjs",
     "tests/remediation-ticket.test.mjs",
     "tests/reporting-bundle.test.mjs",
     "tests/reporting-consolidation.test.mjs",
