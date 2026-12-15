@@ -6,12 +6,12 @@ import test from "node:test";
 import ts from "typescript";
 
 const source = await readFile(new URL("../lib/spotlight-resumable-import.ts", import.meta.url), "utf8");
-const module = new SourceTextModule(ts.transpileModule(source, {
+const loadedVmModule = new SourceTextModule(ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText);
-await module.link(() => { throw new Error("Resumable import core must have no runtime dependencies."); });
-await module.evaluate();
-const { runResumableSpotlightImport, runPartitionedSpotlightImport } = module.namespace;
+await loadedVmModule.link(() => { throw new Error("Resumable import core must have no runtime dependencies."); });
+await loadedVmModule.evaluate();
+const { runResumableSpotlightImport, runPartitionedSpotlightImport } = loadedVmModule.namespace;
 
 const selection = { companyId: "CO-147284", tenantKey: "CO-147284",
   config: { label: "Atlas HealthCare", customerName: "Atlas HealthCare", baseUrl: "https://api.crowdstrike.com" } };

@@ -7,10 +7,10 @@ import ts from 'typescript';
 
 const path = resolve('lib/reporting-metrics.ts');
 const code = ts.transpileModule(await readFile(path, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-const module = new SourceTextModule(code, { identifier: path });
-await module.link(() => { throw new Error('Unexpected runtime import'); });
-await module.evaluate();
-const { buildReportingMetrics } = module.namespace;
+const loadedVmModule = new SourceTextModule(code, { identifier: path });
+await loadedVmModule.link(() => { throw new Error('Unexpected runtime import'); });
+await loadedVmModule.evaluate();
+const { buildReportingMetrics } = loadedVmModule.namespace;
 
 const finding = (id, connector, status = 'Open', extra = {}) => ({
   id, companyId: 'CO-1', connector, status, severity: 'High', kev: false,

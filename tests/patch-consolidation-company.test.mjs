@@ -27,8 +27,8 @@ async function load(path) {
   const source = await readFile(path, "utf8");
   if (modules.has(path)) return modules.get(path);
   const code = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-  const module = new SourceTextModule(code, { identifier: path }); modules.set(path, module);
-  return module;
+  const loadedVmModule = new SourceTextModule(code, { identifier: path }); modules.set(path, loadedVmModule);
+  return loadedVmModule;
 }
 async function linker(name,parent) {
     const path=parent.identifier;

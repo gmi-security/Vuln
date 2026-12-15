@@ -7,10 +7,10 @@ import ts from 'typescript';
 
 const path = resolve('lib/reporting-tenant-scope.ts');
 const code = ts.transpileModule(await readFile(path, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-const module = new SourceTextModule(code, { identifier: path });
-await module.link(() => { throw new Error('Unexpected runtime import'); });
-await module.evaluate();
-const { customerFalconTenantIds } = module.namespace;
+const loadedVmModule = new SourceTextModule(code, { identifier: path });
+await loadedVmModule.link(() => { throw new Error('Unexpected runtime import'); });
+await loadedVmModule.evaluate();
+const { customerFalconTenantIds } = loadedVmModule.namespace;
 const cid = 'a'.repeat(32);
 
 test('only Atlas receives verified configured Falcon tenant IDs', () => {

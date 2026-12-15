@@ -5,9 +5,9 @@ import test from "node:test";
 import ts from "typescript";
 
 const source = await readFile(new URL("../lib/dashboard-layout.ts", import.meta.url), "utf8");
-const module = new SourceTextModule(ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText);
-await module.link(() => { throw new Error("Unexpected dependency"); }); await module.evaluate();
-const { moveTileIds, applyTileOrder } = module.namespace;
+const loadedVmModule = new SourceTextModule(ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText);
+await loadedVmModule.link(() => { throw new Error("Unexpected dependency"); }); await loadedVmModule.evaluate();
+const { moveTileIds, applyTileOrder } = loadedVmModule.namespace;
 
 test("dragging and arrow moves preserve every tile and leave input untouched", () => {
   const ids = ["coverage", "trend", "patch", "hosts"];

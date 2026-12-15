@@ -19,14 +19,14 @@ try {
   assert.ok(target.data.startsWith('/home/codex/vuln-recovery/')&&!target.listen);
   await admin.query(`CREATE DATABASE ${name}`);created=true;
   pool=new pg.Pool({...config,database:name,max:1});
-  const module=new SourceTextModule(ts.transpileModule(await readFile('lib/spotlight-record-store.ts','utf8'),{
+  const loadedVmModule=new SourceTextModule(ts.transpileModule(await readFile('lib/spotlight-record-store.ts','utf8'),{
     compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext},
   }).outputText);
-  await module.link(async spec=>{const values=spec==='./persist'?{applicationDatabase:()=>{throw Error('Unexpected runtime database')}}:await import(spec);
+  await loadedVmModule.link(async spec=>{const values=spec==='./persist'?{applicationDatabase:()=>{throw Error('Unexpected runtime database')}}:await import(spec);
     return new SyntheticModule(Object.keys(values),function(){for(const key of Object.keys(values))this.setExport(key,values[key]);});});
-  await module.evaluate();
+  await loadedVmModule.evaluate();
   let planChecked=false,injectTimeout=false;
-  const store=module.namespace.createSpotlightRecordStore({query:(...args)=>pool.query(...args),connect:async()=>{
+  const store=loadedVmModule.namespace.createSpotlightRecordStore({query:(...args)=>pool.query(...args),connect:async()=>{
     const client=await pool.connect();
     return {release:()=>client.release(),query:async(sql,values)=>{
       if(String(sql).includes('AS missing')){

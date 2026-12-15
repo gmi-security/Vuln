@@ -21,12 +21,12 @@ async function harness() {
   const code = ts.transpileModule(await readFile('lib/customer-scope.ts', 'utf8'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
   }).outputText;
-  const module = new SourceTextModule(code);
-  await module.link(name => new SyntheticModule(Object.keys(values[name]), function () {
+  const loadedVmModule = new SourceTextModule(code);
+  await loadedVmModule.link(name => new SyntheticModule(Object.keys(values[name]), function () {
     for (const [key, value] of Object.entries(values[name])) this.setExport(key, value);
   }));
-  await module.evaluate();
-  return { resolve: module.namespace.resolveCustomerScope, calls };
+  await loadedVmModule.evaluate();
+  return { resolve: loadedVmModule.namespace.resolveCustomerScope, calls };
 }
 
 test('customer scope never falls back to an unselected or malformed global read', async () => {

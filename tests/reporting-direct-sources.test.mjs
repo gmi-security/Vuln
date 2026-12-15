@@ -7,10 +7,10 @@ import ts from 'typescript';
 
 const path = resolve('lib/reporting-direct-sources.ts');
 const code = ts.transpileModule(await readFile(path, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-const module = new SourceTextModule(code, { identifier: path });
-await module.link(() => { throw new Error('Unexpected runtime import'); });
-await module.evaluate();
-const { directSourcesForCustomer, atlasFalconReviewPacket, customerReportingTileIds } = module.namespace;
+const loadedVmModule = new SourceTextModule(code, { identifier: path });
+await loadedVmModule.link(() => { throw new Error('Unexpected runtime import'); });
+await loadedVmModule.evaluate();
+const { directSourcesForCustomer, atlasFalconReviewPacket, customerReportingTileIds } = loadedVmModule.namespace;
 
 const dashboard = { canManage: true, storageReady: true, connected: true, crowdstrike: { connected: true },
   queries: [

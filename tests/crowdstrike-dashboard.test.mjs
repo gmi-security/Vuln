@@ -19,15 +19,15 @@ async function moduleFor(path) {
   return modules.get(path);
 }
 async function load(path) {
-  const module = await moduleFor(path);
-  if (module.status === "unlinked") await module.link(async (name, parent) => {
+  const loadedVmModule = await moduleFor(path);
+  if (loadedVmModule.status === "unlinked") await loadedVmModule.link(async (name, parent) => {
     if (name.startsWith(".")) return moduleFor(resolve(dirname(parent.identifier), sourcePath(name)));
     if (name.startsWith("@/")) return moduleFor(resolve(ROOT, sourcePath(name.slice(2))));
     const imported = await import(name);
     const values = name === "rrule" ? { ...imported.default, ...imported } : imported;
     return new SyntheticModule(Object.keys(values), function () { for (const key of Object.keys(values)) this.setExport(key, values[key]); });
   });
-  return module;
+  return loadedVmModule;
 }
 const clientModule = await load("lib/crowdstrike-dashboard-client.ts"); await clientModule.evaluate();
 const client = clientModule.namespace;
@@ -345,8 +345,8 @@ test("patch worklist ranks across pages, retains device identities and distingui
 });
 
 test("CSV exports quote data and neutralize spreadsheet formulas without changing numeric scores", async () => {
-  const module = await load("lib/dashboard-csv.ts"); await module.evaluate();
-  const csv = module.namespace.dashboardCsv({ columns: [{ name: "device", type: "keyword" }, { name: "score", type: "double" }],
+  const loadedVmModule = await load("lib/dashboard-csv.ts"); await loadedVmModule.evaluate();
+  const csv = loadedVmModule.namespace.dashboardCsv({ columns: [{ name: "device", type: "keyword" }, { name: "score", type: "double" }],
     rows: [["=cmd()", 90], ['host,"quoted"\nnext', null], [" \t@SUM(A1)", -2]], truncated: false });
   assert.ok(csv.startsWith('\uFEFF"device","score"\r\n'));
   assert.ok(csv.includes('"\'=cmd()","90"'));

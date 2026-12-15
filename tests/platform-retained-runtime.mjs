@@ -18,11 +18,11 @@ const pool=new pg.Pool({host:socket,port:55483,user:'codex',database,max:2,conne
 process.env.DATABASE_URL='postgresql://localhost/fixture';process.env.VULN_PLATFORM_STORE='sql';
 try{
  const guard=(await pool.query("SELECT current_setting('data_directory') dir,current_setting('listen_addresses') listen")).rows[0];assert.ok(guard.dir.startsWith('/home/codex/vuln-recovery/')&&!guard.listen);
- const module=new SourceTextModule(ts.transpileModule(await readFile('lib/persist.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText);
- await module.link(name=>{
+ const loadedVmModule=new SourceTextModule(ts.transpileModule(await readFile('lib/persist.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText);
+ await loadedVmModule.link(name=>{
   const values=name==='pg'?{Pool:class{constructor(){return pool;}}}:name.endsWith('platform-authority.mjs')?authority:name.endsWith('platform-store.mjs')?storage:name.endsWith('platform-reader.mjs')?reader:name.endsWith('customer-reporting-revisions.mjs')?reporting:crypto;
   return new SyntheticModule(Object.keys(values),function(){for(const k of Object.keys(values))this.setExport(k,values[k]);});
- });await module.evaluate();const persist=module.namespace,times={};
+ });await loadedVmModule.evaluate();const persist=loadedVmModule.namespace,times={};
  let started=Date.now();const data=await persist.loadSnapshot();times.loadMs=Date.now()-started;
  const counts=Object.fromEntries(['companies','folders','scans','findings','assets'].map(k=>[k,data[k].length]));
  const initial=await authority.readPlatformAuthority(pool);started=Date.now();await persist.saveSnapshot(data,{changes:{}});times.unchangedSaveMs=Date.now()-started;

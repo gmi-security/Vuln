@@ -88,8 +88,8 @@ test('enabled runtime wrapper collects current metadata, returns validated route
   return {rows:sql.includes('FROM public.customer_inventory_routes')?[evidence('automate')]:[]};}};
  const pool={connect:async()=>client};
  async function synthetic(values){
-  const module=new SyntheticModule(Object.keys(values),function(){for(const k of Object.keys(values))this.setExport(k,values[k]);});
-  await module.link(()=>{throw Error('Unexpected fixture dependency');});await module.evaluate();return module;
+  const loadedVmModule=new SyntheticModule(Object.keys(values),function(){for(const k of Object.keys(values))this.setExport(k,values[k]);});
+  await loadedVmModule.link(()=>{throw Error('Unexpected fixture dependency');});await loadedVmModule.evaluate();return loadedVmModule;
  }
  const code=ts.transpileModule(await readFile('lib/customer-inventory-routing-server.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
  const mod=new SourceTextModule(code,{importModuleDynamically:async name=>{

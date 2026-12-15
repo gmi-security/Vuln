@@ -34,8 +34,8 @@ async function harness(options={}) {
     if(values)return new SyntheticModule(Object.keys(values),function(){for(const key of Object.keys(values))this.setExport(key,values[key]);});
     return load(resolve(dirname(parent.identifier),name+'.ts'));
   }
-  const module=load(resolve('lib/customer-top-fixes.ts'));await module.link(linker);await module.evaluate();
-  return {read:module.namespace.readCustomerTopFixes,calls};
+  const loadedVmModule=load(resolve('lib/customer-top-fixes.ts'));await loadedVmModule.link(linker);await loadedVmModule.evaluate();
+  return {read:loadedVmModule.namespace.readCustomerTopFixes,calls};
 }
 test('completed Spotlight summary replaces stale normalized CrowdStrike while retaining other customer findings',async()=>{
   const h=await harness(),r=await h.read(companyId);

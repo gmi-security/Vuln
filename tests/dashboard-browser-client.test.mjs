@@ -5,12 +5,12 @@ import test from "node:test";
 import ts from "typescript";
 
 const source = await readFile(new URL("../lib/dashboard-browser-client.ts", import.meta.url), "utf8");
-const module = new SourceTextModule(ts.transpileModule(source, {
+const loadedVmModule = new SourceTextModule(ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText);
-await module.link(() => { throw new Error("Unexpected dependency"); });
-await module.evaluate();
-const { readDashboardResponse, dashboardRequest } = module.namespace;
+await loadedVmModule.link(() => { throw new Error("Unexpected dependency"); });
+await loadedVmModule.evaluate();
+const { readDashboardResponse, dashboardRequest } = loadedVmModule.namespace;
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
 const html = (status = 502) => new Response("<!DOCTYPE html><html>private proxy details</html>", { status, headers: { "Content-Type": "text/html" } });
 

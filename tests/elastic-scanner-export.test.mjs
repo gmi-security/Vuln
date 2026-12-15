@@ -13,20 +13,20 @@ async function load(path) {
   const source = await readFile(path, "utf8");
   if (modules.has(path)) return modules.get(path);
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-  const module = new SourceTextModule(js, { identifier: path });
-  modules.set(path, module);
-  await module.link(async (specifier) => {
+  const loadedVmModule = new SourceTextModule(js, { identifier: path });
+  modules.set(path, loadedVmModule);
+  await loadedVmModule.link(async (specifier) => {
     if (specifier.startsWith("@/lib/")) return load(`lib/${specifier.slice(6)}.ts`);
     if (specifier.startsWith(".")) return load(resolve(dirname(path), `${specifier}.ts`));
     const values = await import(specifier);
     return new SyntheticModule(Object.keys(values), function () { for (const key of Object.keys(values)) this.setExport(key, values[key]); });
   });
-  return module;
+  return loadedVmModule;
 }
 
-const module = await load("lib/elastic-scanner-export.ts");
-await module.evaluate();
-const { scannerFindingDoc, scannerBulkBody, isScannerExportable, scannerElasticConfig, scannerStreamFor, scannerStreams } = module.namespace;
+const loadedVmModule = await load("lib/elastic-scanner-export.ts");
+await loadedVmModule.evaluate();
+const { scannerFindingDoc, scannerBulkBody, isScannerExportable, scannerElasticConfig, scannerStreamFor, scannerStreams } = loadedVmModule.namespace;
 
 const finding = (overrides = {}) => ({
   id: "FIND-42", scanId: "SCAN-1", companyId: "CO-1", companyName: "Acme",

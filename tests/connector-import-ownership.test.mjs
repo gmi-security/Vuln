@@ -61,7 +61,7 @@ async function linker(name,parent){
  const imported=await import(name),values=name==='rrule'?{...imported.default,...imported}:imported;
  return new SyntheticModule(Object.keys(values),function(){for(const k of Object.keys(values))this.setExport(k,values[k]);});
 }
-const module=await getModule('lib/store.ts');await module.link(linker);await module.evaluate();const store=module.namespace;
+const loadedVmModule=await getModule('lib/store.ts');await loadedVmModule.link(linker);await loadedVmModule.evaluate();const store=loadedVmModule.namespace;
 const company=(id,name,kind='client')=>({id,name,kind,industry:'Test',createdAt:'2026-10-01T00:00:00Z',contactName:'',contactEmail:''});
 const acme=company('CO-A','Acme'),beacon=company('CO-B','Beacon');
 function fixture(companies=[acme,beacon]){

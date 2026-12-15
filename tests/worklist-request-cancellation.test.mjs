@@ -6,10 +6,10 @@ import ts from 'typescript';
 
 async function load(file,stubs) {
  const code=ts.transpileModule(await readFile(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
- const module=new SourceTextModule(code);
- await module.link(name=>{const values=stubs[name];assert.ok(values,`Unexpected dependency ${name}`);
+ const loadedVmModule=new SourceTextModule(code);
+ await loadedVmModule.link(name=>{const values=stubs[name];assert.ok(values,`Unexpected dependency ${name}`);
   return new SyntheticModule(Object.keys(values),function(){for(const key of Object.keys(values))this.setExport(key,values[key]);});});
- await module.evaluate();return module.namespace;
+ await loadedVmModule.evaluate();return loadedVmModule.namespace;
 }
 
 for(const kind of ['top-fixes','patch-priority'])test(`${kind} GET passes the browser disconnect signal to its reader`,async()=>{
@@ -28,12 +28,12 @@ for(const kind of ['top-fixes','patch-priority'])test(`${kind} GET passes the br
 test('priority wrapper carries cancellation to the shared top-fixes reader and skips ticket overlay',async()=>{
  const controller=new AbortController();let received,overlays=0;
  const query=async sql=>({rows:sql.includes('to_regclass')?[{installed:false}]:[]});
- const module=await load('lib/customer-patch-priority.ts',{
+ const loadedVmModule=await load('lib/customer-patch-priority.ts',{
   './customer-top-fixes':{readCustomerTopFixes:async(...args)=>{received=args.at(-1);controller.abort();received.throwIfAborted();}},
   './customer-fix-ticket-status':{withFixTicketStatus:async()=>{overlays++;}},
   './persist':{applicationDatabase:()=>({connect:async()=>({query,release(){}})})},
   './elastic-dashboard':{DashboardError:class extends Error{}},
  });
- await assert.rejects(module.customerPatchPriority('fixture',()=>{},controller.signal),{name:'AbortError'});
+ await assert.rejects(loadedVmModule.customerPatchPriority('fixture',()=>{},controller.signal),{name:'AbortError'});
  assert.equal(received,controller.signal);assert.equal(overlays,0);
 });
