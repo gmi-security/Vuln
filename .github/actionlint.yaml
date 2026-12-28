@@ -1,0 +1,5 @@
+# GMI custom self-hosted runner labels
+self-hosted-runner:
+  labels:
+    - appsec
+    - trivy

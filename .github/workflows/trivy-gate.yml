@@ -20,7 +20,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
@@ -101,7 +101,7 @@ jobs:
       - name: Upload vulnerability/misconfig findings (with fix guidance) to GitHub
         if: always()
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           sarif_file: trivy-vuln-misconfig.sarif
           category: trivy-vuln-misconfig
@@ -139,7 +139,7 @@ jobs:
       - name: Upload secret findings to GitHub
         if: always()
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           sarif_file: trivy-secrets.sarif
           category: trivy-secrets

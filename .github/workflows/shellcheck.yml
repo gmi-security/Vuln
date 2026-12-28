@@ -1,0 +1,54 @@
+name: ShellCheck
+
+on:
+  # Validate the workflow itself when modified
+  push:
+    paths:
+      - '.github/workflows/shellcheck.yml'
+
+  # Analyze shell scripts during pull requests
+  pull_request:
+    paths:
+      - '**.sh'
+      - '**.bash'
+      - '.github/workflows/shellcheck.yml'
+
+# Apply least-privilege permissions
+permissions:
+  contents: read
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Check standalone shell scripts
+        shell: bash
+        run: |
+          shellcheck --version
+
+          # Identify tracked shell scripts
+          git ls-files -z -- '*.sh' '*.bash' > "$RUNNER_TEMP/scripts.list"
+
+          scripts=()
+          while IFS= read -r -d '' file; do
+            # Exclude symbolic links
+            if [[ -f "$file" && ! -L "$file" ]]; then
+              scripts+=("./$file")
+            fi
+          done < "$RUNNER_TEMP/scripts.list"
+
+          # Pass gracefully when no scripts exist
+          if (( ${#scripts[@]} == 0 )); then
+            echo "No standalone shell scripts found."
+            exit 0
+          fi
+
+          # Perform static analysis
+          shellcheck --format=gcc "${scripts[@]}"
